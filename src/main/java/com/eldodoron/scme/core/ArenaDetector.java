@@ -40,10 +40,21 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ArenaDetector {
 
     private static final Map<String, ArenaZone> CUSTOM_ARENAS = new ConcurrentHashMap<>();
+    private static final Map<String, BoundingBox> ACTIVE_STRUCTURE_BOXES = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, ScmeApi.DynamicArenaProvider> DYNAMIC_PROVIDERS = new ConcurrentHashMap<>();
     private static volatile boolean configArenasLoaded = false;
 
     private ArenaDetector() {
+    }
+
+    public static void cacheStructureBox(String zoneId, BoundingBox box) {
+        if (zoneId != null && box != null) {
+            ACTIVE_STRUCTURE_BOXES.put(zoneId, box);
+        }
+    }
+
+    public static BoundingBox getCachedStructureBox(String zoneId) {
+        return zoneId != null ? ACTIVE_STRUCTURE_BOXES.get(zoneId) : null;
     }
 
     public static void registerCustomArena(ArenaZone zone) {
@@ -199,6 +210,10 @@ public final class ArenaDetector {
                     int chunkRadius = getMainEndChunkRadius();
                     int enterBlocks = getMainEndEnterRadius();
                     int exitBlocks = getMainEndExitRadius();
+                    StructureArenaProfiles.Profile endProf = StructureArenaProfiles.getProfile("end_main_island");
+                    int endSky = endProf != null ? endProf.extraSkyHeadroomBlocks() : 20;
+                    int endMaxY = 236 + endSky;
+                    int endVExit = endProf != null ? endProf.verticalExitBufferBlocks() : 12;
                     ArenaZone mainEndIsland = new ArenaZone(
                             "end_main_island",
                             "Main End Island",
@@ -213,8 +228,8 @@ public final class ArenaDetector {
                             exitBlocks,
                             exitBlocks,
                             0,
-                            256,
-                            12,
+                            endMaxY,
+                            endVExit,
                             false
                     );
                     if (mainEndIsland.shouldActivate(px, py, pz)) {
@@ -239,6 +254,10 @@ public final class ArenaDetector {
                         int exitBlocks = getChaosIslandExitRadius();
                         int centerChunkX = SectionPos.blockToSectionCoord(gridX);
                         int centerChunkZ = SectionPos.blockToSectionCoord(gridZ);
+                        StructureArenaProfiles.Profile chaosProf = StructureArenaProfiles.getProfile("draconicevolution:chaos_island");
+                        int chaosSky = chaosProf != null ? chaosProf.extraSkyHeadroomBlocks() : 24;
+                        int chaosMaxY = 232 + chaosSky;
+                        int chaosVExit = chaosProf != null ? chaosProf.verticalExitBufferBlocks() : 16;
                         ArenaZone chaosIsland = new ArenaZone(
                                 zoneId,
                                 "Chaos Island (" + gridX + ", " + gridZ + ")",
@@ -253,8 +272,8 @@ public final class ArenaDetector {
                                 exitBlocks,
                                 exitBlocks,
                                 0,
-                                256,
-                                16,
+                                chaosMaxY,
+                                chaosVExit,
                                 false
                         );
                         if (chaosIsland.shouldActivate(px, py, pz)) {
@@ -305,7 +324,15 @@ public final class ArenaDetector {
             int chunkRadius = getMainEndChunkRadius();
             int enterBlocks = getMainEndEnterRadius();
             int exitBlocks = getMainEndExitRadius();
-            if (currentLock.chunkRadius() != chunkRadius || currentLock.enterRadiusBlocks() != enterBlocks || currentLock.exitRadiusBlocks() != exitBlocks) {
+            StructureArenaProfiles.Profile endProf = StructureArenaProfiles.getProfile("end_main_island");
+            int endSky = endProf != null ? endProf.extraSkyHeadroomBlocks() : 20;
+            int endMaxY = 236 + endSky;
+            int endVExit = endProf != null ? endProf.verticalExitBufferBlocks() : 12;
+            if (currentLock.chunkRadius() != chunkRadius
+                    || currentLock.enterRadiusBlocks() != enterBlocks
+                    || currentLock.exitRadiusBlocks() != exitBlocks
+                    || currentLock.maxBlockY() != endMaxY
+                    || currentLock.verticalExitBufferBlocks() != endVExit) {
                 return new ArenaZone(
                         "end_main_island",
                         "Main End Island",
@@ -320,8 +347,8 @@ public final class ArenaDetector {
                         exitBlocks,
                         exitBlocks,
                         0,
-                        256,
-                        12,
+                        endMaxY,
+                        endVExit,
                         false
                 );
             }
@@ -333,7 +360,15 @@ public final class ArenaDetector {
             int chunkRadius = getChaosIslandChunkRadius();
             int enterBlocks = getChaosIslandEnterRadius();
             int exitBlocks = getChaosIslandExitRadius();
-            if (currentLock.chunkRadius() != chunkRadius || currentLock.enterRadiusBlocks() != enterBlocks || currentLock.exitRadiusBlocks() != exitBlocks) {
+            StructureArenaProfiles.Profile chaosProf = StructureArenaProfiles.getProfile("draconicevolution:chaos_island");
+            int chaosSky = chaosProf != null ? chaosProf.extraSkyHeadroomBlocks() : 24;
+            int chaosMaxY = 232 + chaosSky;
+            int chaosVExit = chaosProf != null ? chaosProf.verticalExitBufferBlocks() : 16;
+            if (currentLock.chunkRadius() != chunkRadius
+                    || currentLock.enterRadiusBlocks() != enterBlocks
+                    || currentLock.exitRadiusBlocks() != exitBlocks
+                    || currentLock.maxBlockY() != chaosMaxY
+                    || currentLock.verticalExitBufferBlocks() != chaosVExit) {
                 return new ArenaZone(
                         currentLock.id(),
                         currentLock.displayName(),
@@ -348,8 +383,8 @@ public final class ArenaDetector {
                         exitBlocks,
                         exitBlocks,
                         0,
-                        256,
-                        16,
+                        chaosMaxY,
+                        chaosVExit,
                         false
                 );
             }
@@ -405,15 +440,42 @@ public final class ArenaDetector {
                         hExit = Math.max(8, ScmeConfig.BOSS_STRUCTURE_HYSTERESIS_BUFFER.get());
                     } catch (Exception ignored) {}
                 }
-                int vExit = profile != null ? profile.verticalExitBufferBlocks() : 10;
+                int vExit = profile != null ? profile.verticalExitBufferBlocks() : 16;
+                if (!hasExplicit && ScmeConfig.COMMON_SPEC.isLoaded()) {
+                    try {
+                        vExit = Math.clamp(ScmeConfig.BOSS_STRUCTURE_VERTICAL_EXIT_BUFFER.get(), 4, 64);
+                    } catch (Exception ignored) {}
+                }
                 int targetExitX = currentLock.enterRadiusBlocks() + hExit;
                 int targetExitZ = currentLock.enterRadiusBlocksZ() + hExit;
+
+                int targetMinY = currentLock.minBlockY();
+                int targetMaxY = currentLock.maxBlockY();
+                BoundingBox cachedBox = ACTIVE_STRUCTURE_BOXES.get(currentLock.id());
+                if (cachedBox != null) {
+                    if (profile != null) {
+                        targetMinY = cachedBox.minY() - profile.verticalEnterPaddingBlocks();
+                        targetMaxY = cachedBox.maxY() + profile.verticalEnterPaddingBlocks() + profile.extraSkyHeadroomBlocks();
+                    } else {
+                        boolean isUnderground = cachedBox.maxY() < 48;
+                        int fallbackSky = 20;
+                        if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                            try {
+                                fallbackSky = Math.clamp(ScmeConfig.BOSS_STRUCTURE_EXTRA_SKY_HEADROOM.get(), 0, 128);
+                            } catch (Exception ignored) {}
+                        }
+                        targetMinY = cachedBox.minY();
+                        targetMaxY = cachedBox.maxY() + (isUnderground ? 0 : fallbackSky);
+                    }
+                }
 
                 if (currentLock.chunkRadius() != finalRadius
                         || currentLock.chunkRadiusZ() != targetRadiusZ
                         || currentLock.shape() != targetShape
                         || currentLock.exitRadiusBlocks() != targetExitX
                         || currentLock.exitRadiusBlocksZ() != targetExitZ
+                        || currentLock.minBlockY() != targetMinY
+                        || currentLock.maxBlockY() != targetMaxY
                         || currentLock.verticalExitBufferBlocks() != vExit) {
                     return new ArenaZone(
                             currentLock.id(),
@@ -428,8 +490,8 @@ public final class ArenaDetector {
                             currentLock.enterRadiusBlocksZ(),
                             targetExitX,
                             targetExitZ,
-                            currentLock.minBlockY(),
-                            currentLock.maxBlockY(),
+                            targetMinY,
+                            targetMaxY,
                             vExit,
                             false
                     );
@@ -875,7 +937,7 @@ public final class ArenaDetector {
 
                                 int hPad = profile.horizontalEnterPaddingBlocks();
                                 int vPad = profile.verticalEnterPaddingBlocks();
-                                int skyPad = profile.extraSkyHeadroomBlocks();
+                                int skyPad = profile.verticalEnterPaddingBlocks() + profile.extraSkyHeadroomBlocks();
 
                                 // Item 3: Check if inside full structure bounding box (+ padding) — eliminates dead corridors & courtyard gaps
                                 if (!isInsideBox3D(box, playerPos, hPad, vPad, skyPad)) {
@@ -892,7 +954,14 @@ public final class ArenaDetector {
                                     continue;
                                 }
 
-                                AABB structureAabb = AABB.of(box).inflate(32.0);
+                                AABB structureAabb = new AABB(
+                                        box.minX() - Math.max(hPad, 32.0),
+                                        box.minY() - vPad - profile.verticalExitBufferBlocks() - 16.0,
+                                        box.minZ() - Math.max(hPad, 32.0),
+                                        box.maxX() + Math.max(hPad, 32.0) + 1.0,
+                                        box.maxY() + skyPad + profile.verticalExitBufferBlocks() + 16.0,
+                                        box.maxZ() + Math.max(hPad, 32.0) + 1.0
+                                );
                                 double searchRadius = Math.max(128.0, Math.max(box.getXSpan(), box.getZSpan()) / 2.0 + 32.0);
                                 boolean hasBoss = false;
                                 if (mode == ArenaActivationMode.Mode.BOSS_ONLY) {
@@ -950,7 +1019,7 @@ public final class ArenaDetector {
     ) {
         int hPad = profile.horizontalEnterPaddingBlocks();
         int vPad = profile.verticalEnterPaddingBlocks();
-        int skyPad = profile.extraSkyHeadroomBlocks();
+        int skyPad = profile.verticalEnterPaddingBlocks() + profile.extraSkyHeadroomBlocks();
 
         if (!isInsideBox3D(fullBox, playerPos, hPad, vPad, skyPad)) {
             return false;

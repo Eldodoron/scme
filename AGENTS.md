@@ -77,13 +77,13 @@ Use this file to jump directly to the exact file, class, and line range instead 
 - **`gui/ClothConfigIntegration.java`** — Full Cloth Config screen builder:
   - `StructureModeChoice` & `MutableStructureTuning` (lines `77–235`): Per-structure GUI state, `defaultModeChoice` (reads `ArenaActivationMode.getDefaultAreaMode`), and save logic.
   - Mod structure subcategories (lines `690–885`): `L_Ender's Cataclysm`, `Draconic Evolution`, `Integrated Dungeons and Structures (IDAS)`, `The Twilight Forest`, `Mowzie's Mobs, Alex's Caves & Blue Skies`, `Bosses' Rise`.
-  - `buildStructureSubCategory` (lines `1280–1440`): Builds the sliders/selectors for Activation Mode, Arena Shape, Size X/Z, Leave Distance, Border Style, Border Color, and Border Opacity.
+  - `buildStructureSubCategory` (lines `1350–1550`): Builds the sliders/selectors for Activation Mode, Arena Shape, Size X/Z, Leave Distance, Ceiling / Sky Height, Vertical Leave Distance, Border Style, Border Color, and Border Opacity.
 - **`gui/NativeFallbackConfigScreen.java` & `gui/ScmeConfigScreen.java`** — Fallback GUI screen when Cloth Config is absent and mod-list config screen registration.
 
 ### Config, Commands, Network & Mixins
 - **`config/ScmeConfig.java`** — NeoForge `ModConfigSpec` (`scme-common.toml`):
-  - `[general]`: `enabled`, `global_activation_mode`, `per_target_mode_rules` (default `["area:twilightforest:hollow_tree=disabled"]`), `send_chat_notifications`, `show_hud_indicator`, `enable_commands`, `expand_entity_tracking_in_arena`, `expand_fog_and_depth_envelope`.
-  - `[detectors]`: End Island, Chaos Island, and generic Boss Structure fallback settings (`consider_all_structures`, `boss_structure_fallback_shape`, `boss_structure_extra_chunk_margin`, `boss_structure_min_chunk_radius`, `boss_structure_enter_padding_chunks`, `boss_structure_hysteresis_buffer`, `boss_structure_min_horizontal_span_sum`, `custom_arenas`, `custom_structures`).
+  - `[general]`: `enabled`, `global_activation_mode`, `per_target_mode_rules` (default `["area:twilightforest:hollow_tree=disabled", ...bosses_rise=boss_only]`), `send_chat_notifications`, `show_hud_indicator`, `enable_commands`, `expand_entity_tracking_in_arena`, `expand_fog_and_depth_envelope`.
+  - `[detectors]`: End Island, Chaos Island, and generic Boss Structure fallback settings (`consider_all_structures`, `boss_structure_fallback_shape`, `boss_structure_extra_chunk_margin`, `boss_structure_min_chunk_radius`, `boss_structure_enter_padding_chunks`, `boss_structure_hysteresis_buffer`, `boss_structure_extra_sky_headroom`, `boss_structure_vertical_exit_buffer`, `boss_structure_min_horizontal_span_sum`, `custom_arenas`, `custom_structures`).
   - `[borders]`: `global_border_style` (default `"off"`), `global_border_alpha`, `global_border_color`, `border_warning_distance_scale`, `border_min_warning_distance`.
 - **`config/ConfigPersistenceManager.java`** — Atomic two-way sync between `scme-common.toml` and `config/scme/user_structures.json` & `user_arenas.json`:
   - `saveStructureProfile` / `removeStructureProfile` (lines `150–260`).

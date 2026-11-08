@@ -144,7 +144,9 @@ public class ConsolidatedFeaturesVerificationTest {
         assertEquals(0, hydra.customChunkRadiusZ());
         assertEquals(4, hydra.horizontalEnterPaddingBlocks());
         assertEquals(48, hydra.horizontalExitBufferBlocks());
-        assertEquals(16, hydra.extraSkyHeadroomBlocks());
+        assertEquals(4, hydra.verticalEnterPaddingBlocks());
+        assertEquals(20, hydra.verticalExitBufferBlocks());
+        assertEquals(28, hydra.extraSkyHeadroomBlocks());
         assertEquals(ArenaBorderStyle.HYBRID, hydra.borderStyle());
     }
 
@@ -256,5 +258,90 @@ public class ConsolidatedFeaturesVerificationTest {
         ArenaBorderStyle[] concrete = ArenaBorderStyle.concreteValues();
         assertFalse(java.util.Arrays.asList(concrete).contains(ArenaBorderStyle.DEFAULT));
         assertTrue(java.util.Arrays.asList(concrete).contains(ArenaBorderStyle.OFF));
+    }
+
+    @Test
+    @DisplayName("Verify Vertical Scale Calibrations and Live Vertical Refresh Across All Structure Categories")
+    void testVerticalScaleCalibrationsAndLiveRefresh() {
+        // 1. Verify Yeti Hideout vertical calibration (solves Y=72.49 mountain slope premature exit)
+        StructureArenaProfiles.Profile yeti = StructureArenaProfiles.getProfile("block_factorys_bosses:yeti_hideout");
+        assertNotNull(yeti);
+        assertEquals(8, yeti.verticalEnterPaddingBlocks());
+        assertEquals(28, yeti.verticalExitBufferBlocks());
+        assertEquals(32, yeti.extraSkyHeadroomBlocks());
+
+        // Simulate the exact Yeti Hideout bounding box from snapshot_20261108_134920_258_KEYBIND_F8.json (Y=87..94)
+        net.minecraft.world.level.levelgen.structure.BoundingBox yetiBox =
+                new net.minecraft.world.level.levelgen.structure.BoundingBox(-5512, 87, -2389, -5478, 94, -2355);
+        ArenaZone yetiZone = StructureArenaProfiles.createZoneForStructure(
+                net.minecraft.resources.ResourceLocation.withDefaultNamespace("overworld"),
+                net.minecraft.resources.ResourceLocation.parse("block_factorys_bosses:yeti_hideout"),
+                yetiBox,
+                3
+        );
+        // minBlockY = 87 - 8 = 79, verticalExitBuffer = 28 -> lowest active Y = 79 - 28 = 51!
+        assertEquals(79, yetiZone.minBlockY());
+        assertEquals(94 + 8 + 32, yetiZone.maxBlockY());
+        assertEquals(28, yetiZone.verticalExitBufferBlocks());
+        assertTrue(yetiZone.shouldStayActive(-5495.0, 72.49, -2372.0),
+                "Player at Y=72.49 on the mountain slope must remain locked inside Yeti Hideout (min active Y = 51)");
+
+        // 2. Verify other calibrated mountain/surface/aerial structures
+        StructureArenaProfiles.Profile dragonTower = StructureArenaProfiles.getProfile("block_factorys_bosses:dragon_tower");
+        assertNotNull(dragonTower);
+        assertEquals(4, dragonTower.verticalEnterPaddingBlocks());
+        assertEquals(24, dragonTower.verticalExitBufferBlocks());
+        assertEquals(48, dragonTower.extraSkyHeadroomBlocks());
+
+        StructureArenaProfiles.Profile frostmaw = StructureArenaProfiles.getProfile("mowziesmobs:frostmaw_spawn");
+        assertNotNull(frostmaw);
+        assertEquals(8, frostmaw.verticalEnterPaddingBlocks());
+        assertEquals(28, frostmaw.verticalExitBufferBlocks());
+        assertEquals(32, frostmaw.extraSkyHeadroomBlocks());
+
+        StructureArenaProfiles.Profile kraken = StructureArenaProfiles.getProfile("block_factorys_bosses:kraken_ship");
+        assertNotNull(kraken);
+        assertEquals(12, kraken.verticalEnterPaddingBlocks());
+        assertEquals(24, kraken.verticalExitBufferBlocks());
+        assertEquals(28, kraken.extraSkyHeadroomBlocks());
+
+        // 3. Verify live vertical refresh when user modifies sky headroom & vertical leave distance in GUI
+        StructureArenaProfiles.register(new StructureArenaProfiles.Profile(
+                "block_factorys_bosses:yeti_hideout",
+                yeti.friendlyName(),
+                yeti.preferredShape(),
+                yeti.horizontalEnterPaddingBlocks(),
+                yeti.horizontalExitBufferBlocks(),
+                yeti.verticalEnterPaddingBlocks(),
+                40, // customized vertical leave distance
+                64, // customized sky headroom
+                yeti.customChunkRadiusX(),
+                yeti.customChunkRadiusZ(),
+                yeti.borderStyle(),
+                yeti.borderColor(),
+                yeti.borderAlpha()
+        ));
+        try {
+            ArenaZone refreshedYeti = ArenaDetector.refreshZoneIfConfigChanged(yetiZone);
+            assertEquals(79, refreshedYeti.minBlockY());
+            assertEquals(94 + 8 + 64, refreshedYeti.maxBlockY(), "Live refresh must update maxBlockY with new skyHeadroom");
+            assertEquals(40, refreshedYeti.verticalExitBufferBlocks(), "Live refresh must update verticalExitBufferBlocks");
+
+            // 4. Verify saveCustomStructureStrings does not clobber modified vertical sliders
+            com.eldodoron.Scme.config.ConfigPersistenceManager.saveStructureProfile(
+                    StructureArenaProfiles.getProfile("block_factorys_bosses:yeti_hideout")
+            );
+            com.eldodoron.Scme.config.ConfigPersistenceManager.saveCustomStructureStrings(java.util.List.of());
+            StructureArenaProfiles.Profile afterCustomSave = StructureArenaProfiles.getProfile("block_factorys_bosses:yeti_hideout");
+            assertNotNull(afterCustomSave);
+            assertEquals(64, afterCustomSave.extraSkyHeadroomBlocks(),
+                    "Custom structure save must preserve modified sky headroom on built-in structures");
+            assertEquals(40, afterCustomSave.verticalExitBufferBlocks(),
+                    "Custom structure save must preserve modified vertical leave distance on built-in structures");
+        } finally {
+            // Restore built-in default
+            com.eldodoron.Scme.config.ConfigPersistenceManager.removeStructureProfile("block_factorys_bosses:yeti_hideout");
+            StructureArenaProfiles.register(StructureArenaProfiles.getBuiltInProfile("block_factorys_bosses:yeti_hideout"));
+        }
     }
 }

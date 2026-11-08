@@ -1201,11 +1201,11 @@ class ArenaZoneTest {
     @Test
     void testBossesRiseBuiltInStructureProfiles() {
         String[][] structures = {
-                {"sandworm_nest", "Sirok Sandworm Nest", "SQUARE", "2", "10", "0", "8", "10"},
-                {"dragon_tower", "Ashlord Dragon Tower", "CIRCLE", "0", "10", "0", "8", "20"},
-                {"underworld_arena", "Helvar Underworld Arena", "RECTANGLE", "2", "10", "0", "8", "12"},
-                {"yeti_hideout", "Skor Yeti Hideout", "SQUARE", "2", "10", "0", "8", "12"},
-                {"kraken_ship", "Nerakyss Kraken Ship", "RECTANGLE", "2", "10", "0", "8", "16"}
+                {"sandworm_nest", "Sirok Sandworm Nest", "SQUARE", "2", "10", "8", "24", "28"},
+                {"dragon_tower", "Ashlord Dragon Tower", "CIRCLE", "0", "10", "4", "24", "48"},
+                {"underworld_arena", "Helvar Underworld Arena", "RECTANGLE", "2", "10", "0", "16", "16"},
+                {"yeti_hideout", "Skor Yeti Hideout", "SQUARE", "2", "10", "8", "28", "32"},
+                {"kraken_ship", "Nerakyss Kraken Ship", "RECTANGLE", "2", "10", "12", "24", "28"}
         };
 
         for (String[] entry : structures) {
@@ -1864,7 +1864,8 @@ class ArenaZoneTest {
         assertEquals(0, hydra.customChunkRadiusZ(), "Hydra Lair default chunk radius Z must be Auto-Fit (0)");
         assertEquals(4, hydra.horizontalEnterPaddingBlocks(), "Hydra Lair horizontal enter padding must be 4");
         assertEquals(48, hydra.horizontalExitBufferBlocks(), "Hydra Lair horizontal exit buffer must be 48 (3 chunks)");
-        assertEquals(16, hydra.extraSkyHeadroomBlocks(), "Hydra Lair extra sky headroom must be 16");
+        assertEquals(28, hydra.extraSkyHeadroomBlocks(), "Hydra Lair extra sky headroom must be 28");
+        assertEquals(20, hydra.verticalExitBufferBlocks(), "Hydra Lair vertical exit buffer must be 20");
         assertEquals(ArenaBorderStyle.HYBRID, hydra.borderStyle(), "Hydra Lair border style must be HYBRID");
 
         // 6. ArenaBorderStyle.OFF contract

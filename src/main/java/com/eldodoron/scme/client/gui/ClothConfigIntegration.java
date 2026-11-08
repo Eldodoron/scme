@@ -117,6 +117,8 @@ public final class ClothConfigIntegration {
         final int defaultSizeX;
         final int defaultSizeZ;
         final int defaultLeaveChunks;
+        final int defaultSkyHeadroom;
+        final int defaultVerticalExitBuffer;
         final ArenaBorderStyle defaultBorderStyle;
         final int defaultBorderColor;
         final float defaultBorderAlpha;
@@ -129,6 +131,8 @@ public final class ClothConfigIntegration {
         int sizeXChunks;
         int sizeZChunks;
         int leaveDistanceChunks;
+        int skyHeadroomBlocks;
+        int verticalExitBufferBlocks;
         ArenaBorderStyle borderStyle;
         int borderColor;
         float borderAlpha;
@@ -141,7 +145,7 @@ public final class ClothConfigIntegration {
             StructureArenaProfiles.Profile existing = StructureArenaProfiles.getProfile(structureId);
             StructureArenaProfiles.Profile builtIn = StructureArenaProfiles.getBuiltInProfile(structureId);
             this.baseProfile = existing != null ? existing : (builtIn != null ? builtIn : new StructureArenaProfiles.Profile(
-                    structureId, friendlyName, defaultShape, 2, 16, 0, 8, 10, 0, 0
+                    structureId, friendlyName, defaultShape, 2, 16, 0, 16, 20, 0, 0
             ));
             this.defaultShape = builtIn != null ? builtIn.preferredShape() : defaultShape;
             this.defaultSizeX = builtIn != null ? builtIn.customChunkRadiusX() : 0;
@@ -149,6 +153,12 @@ public final class ClothConfigIntegration {
             this.defaultLeaveChunks = builtIn != null
                     ? Math.clamp((int) Math.round(builtIn.horizontalExitBufferBlocks() / 16.0), 1, 8)
                     : Math.clamp((int) Math.round(this.baseProfile.horizontalExitBufferBlocks() / 16.0), 1, 8);
+            this.defaultSkyHeadroom = builtIn != null
+                    ? Math.clamp(builtIn.extraSkyHeadroomBlocks(), 0, 128)
+                    : Math.clamp(this.baseProfile.extraSkyHeadroomBlocks(), 0, 128);
+            this.defaultVerticalExitBuffer = builtIn != null
+                    ? Math.clamp(builtIn.verticalExitBufferBlocks(), 4, 64)
+                    : Math.clamp(this.baseProfile.verticalExitBufferBlocks(), 4, 64);
             this.defaultBorderStyle = builtIn != null ? builtIn.borderStyle() : ArenaBorderStyle.DEFAULT;
             this.defaultBorderColor = builtIn != null ? builtIn.borderColor() : 0;
             this.defaultBorderAlpha = builtIn != null ? builtIn.borderAlpha() : 0.80f;
@@ -171,6 +181,8 @@ public final class ClothConfigIntegration {
                     ? Math.clamp(this.baseProfile.customChunkRadiusZ(), 0, 24)
                     : this.sizeXChunks;
             this.leaveDistanceChunks = Math.clamp((int) Math.round(this.baseProfile.horizontalExitBufferBlocks() / 16.0), 1, 8);
+            this.skyHeadroomBlocks = Math.clamp(this.baseProfile.extraSkyHeadroomBlocks(), 0, 128);
+            this.verticalExitBufferBlocks = Math.clamp(this.baseProfile.verticalExitBufferBlocks(), 4, 64);
             this.borderStyle = this.baseProfile.borderStyle() != null ? this.baseProfile.borderStyle() : this.defaultBorderStyle;
             this.borderColor = this.baseProfile.borderColor() != 0 ? this.baseProfile.borderColor() : this.defaultBorderColor;
             this.borderAlpha = this.baseProfile.borderAlpha() > 0.05f ? this.baseProfile.borderAlpha() : this.defaultBorderAlpha;
@@ -185,12 +197,20 @@ public final class ClothConfigIntegration {
             int effectiveRz = shape == ArenaShape.RECTANGLE ? Math.clamp(sizeZChunks, 0, 24) : effectiveRx;
             int exitBlocks = Math.clamp(leaveDistanceChunks, 1, 8) * BLOCKS_PER_CHUNK;
             int baseExitChunks = Math.clamp((int) Math.round(baseProfile.horizontalExitBufferBlocks() / (double) BLOCKS_PER_CHUNK), 1, 8);
+            int effectiveSky = Math.clamp(skyHeadroomBlocks, 0, 128);
+            int effectiveVExit = Math.clamp(verticalExitBufferBlocks, 4, 64);
+            StructureArenaProfiles.Profile builtIn = StructureArenaProfiles.getBuiltInProfile(structureId);
+            int effectiveVEnter = builtIn != null
+                    ? Math.max(baseProfile.verticalEnterPaddingBlocks(), builtIn.verticalEnterPaddingBlocks())
+                    : baseProfile.verticalEnterPaddingBlocks();
 
             if (dirty
                     || shape != baseProfile.preferredShape()
                     || effectiveRx != baseProfile.customChunkRadiusX()
                     || effectiveRz != baseProfile.customChunkRadiusZ()
                     || leaveDistanceChunks != baseExitChunks
+                    || effectiveSky != baseProfile.extraSkyHeadroomBlocks()
+                    || effectiveVExit != baseProfile.verticalExitBufferBlocks()
                     || borderStyle != baseProfile.borderStyle()
                     || borderColor != baseProfile.borderColor()
                     || Math.abs(borderAlpha - baseProfile.borderAlpha()) > 0.01f) {
@@ -200,21 +220,22 @@ public final class ClothConfigIntegration {
                         shape,
                         baseProfile.horizontalEnterPaddingBlocks(),
                         exitBlocks,
-                        baseProfile.verticalEnterPaddingBlocks(),
-                        baseProfile.verticalExitBufferBlocks(),
-                        baseProfile.extraSkyHeadroomBlocks(),
+                        effectiveVEnter,
+                        effectiveVExit,
+                        effectiveSky,
                         effectiveRx,
                         effectiveRz,
                         borderStyle,
                         borderColor,
                         borderAlpha
                 );
-                StructureArenaProfiles.Profile builtIn = StructureArenaProfiles.getBuiltInProfile(structureId);
                 if (builtIn != null
                         && shape == builtIn.preferredShape()
                         && effectiveRx == builtIn.customChunkRadiusX()
                         && effectiveRz == builtIn.customChunkRadiusZ()
                         && exitBlocks == Math.clamp((int) Math.round(builtIn.horizontalExitBufferBlocks() / 16.0), 1, 8) * BLOCKS_PER_CHUNK
+                        && effectiveSky == builtIn.extraSkyHeadroomBlocks()
+                        && effectiveVExit == builtIn.verticalExitBufferBlocks()
                         && borderStyle == builtIn.borderStyle()
                         && borderColor == builtIn.borderColor()
                         && Math.abs(borderAlpha - builtIn.borderAlpha()) <= 0.01f) {
@@ -362,6 +383,38 @@ public final class ClothConfigIntegration {
                 .setSaveConsumer(val -> pendingSaveActions.add(() -> {
                     if (ScmeConfig.COMMON_SPEC.isLoaded()) {
                         ScmeConfig.BOSS_STRUCTURE_HYSTERESIS_BUFFER.set(Math.clamp(val, 1, 6) * BLOCKS_PER_CHUNK);
+                    }
+                }))
+                .build());
+
+        int currentFallbackSky = ScmeConfig.COMMON_SPEC.isLoaded()
+                ? ScmeConfig.BOSS_STRUCTURE_EXTRA_SKY_HEADROOM.get()
+                : 20;
+        fallbackSub.add(eb.startIntSlider(
+                        Component.translatable("config.scme.general.fallback_sky_headroom"),
+                        currentFallbackSky, 0, 128)
+                .setDefaultValue(20)
+                .setTextGetter(v -> Component.literal("+" + v + " Blocks"))
+                .setTooltip(Component.translatable("config.scme.general.fallback_sky_headroom.tooltip"))
+                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
+                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                        ScmeConfig.BOSS_STRUCTURE_EXTRA_SKY_HEADROOM.set(Math.clamp(val, 0, 128));
+                    }
+                }))
+                .build());
+
+        int currentFallbackVExit = ScmeConfig.COMMON_SPEC.isLoaded()
+                ? ScmeConfig.BOSS_STRUCTURE_VERTICAL_EXIT_BUFFER.get()
+                : 16;
+        fallbackSub.add(eb.startIntSlider(
+                        Component.translatable("config.scme.general.fallback_vertical_leave"),
+                        currentFallbackVExit, 4, 64)
+                .setDefaultValue(16)
+                .setTextGetter(v -> Component.literal("+" + v + " Blocks"))
+                .setTooltip(Component.translatable("config.scme.general.fallback_vertical_leave.tooltip"))
+                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
+                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                        ScmeConfig.BOSS_STRUCTURE_VERTICAL_EXIT_BUFFER.set(Math.clamp(val, 4, 64));
                     }
                 }))
                 .build());
@@ -585,13 +638,35 @@ public final class ClothConfigIntegration {
                 .build());
 
         StructureArenaProfiles.Profile endProf = StructureArenaProfiles.getProfile("end_main_island");
+        int defEndSky = endProf != null ? Math.clamp(endProf.extraSkyHeadroomBlocks(), 0, 128) : 20;
+        int defEndVExit = endProf != null ? Math.clamp(endProf.verticalExitBufferBlocks(), 4, 64) : 12;
         ArenaBorderStyle defEndStyle = endProf != null ? endProf.borderStyle() : ArenaBorderStyle.WORLD_BORDER;
         int defEndColor = endProf != null && endProf.borderColor() != 0 ? endProf.borderColor() : 0xAA00FF;
         float defEndAlpha = endProf != null ? endProf.borderAlpha() : 0.80f;
 
+        final int[] savedEndSky = { defEndSky };
+        final int[] savedEndVExit = { defEndVExit };
         final ArenaBorderStyle[] savedEndStyle = { defEndStyle };
         final int[] savedEndColor = { defEndColor };
         final float[] savedEndAlpha = { defEndAlpha };
+
+        endIslandSub.add(eb.startIntSlider(
+                        Component.translatable("config.scme.structure.sky_headroom"),
+                        defEndSky, 0, 128)
+                .setDefaultValue(20)
+                .setTextGetter(v -> Component.literal("+" + v + " Blocks"))
+                .setTooltip(Component.translatable("config.scme.structure.sky_headroom.tooltip"))
+                .setSaveConsumer(val -> savedEndSky[0] = Math.clamp(val, 0, 128))
+                .build());
+
+        endIslandSub.add(eb.startIntSlider(
+                        Component.translatable("config.scme.structure.vertical_leave"),
+                        defEndVExit, 4, 64)
+                .setDefaultValue(12)
+                .setTextGetter(v -> Component.literal("+" + v + " Blocks"))
+                .setTooltip(Component.translatable("config.scme.structure.vertical_leave.tooltip"))
+                .setSaveConsumer(val -> savedEndVExit[0] = Math.clamp(val, 4, 64))
+                .build());
 
         endIslandSub.add(eb.startEnumSelector(
                         Component.translatable("config.scme.structure.border_style"),
@@ -622,12 +697,12 @@ public final class ClothConfigIntegration {
 
         pendingSaveActions.add(() -> {
             StructureArenaProfiles.Profile p1 = new StructureArenaProfiles.Profile(
-                    "end_main_island", "Main End Island", ArenaShape.CIRCLE, 0, 24, 0, 10, 20, 10, 10,
+                    "end_main_island", "Main End Island", ArenaShape.CIRCLE, 0, 24, 0, savedEndVExit[0], savedEndSky[0], 10, 10,
                     savedEndStyle[0], savedEndColor[0], savedEndAlpha[0]
             );
             ConfigPersistenceManager.saveStructureProfile(p1);
             StructureArenaProfiles.Profile p2 = new StructureArenaProfiles.Profile(
-                    "minecraft:end_main_island", "Main End Island", ArenaShape.CIRCLE, 0, 24, 0, 10, 20, 10, 10,
+                    "minecraft:end_main_island", "Main End Island", ArenaShape.CIRCLE, 0, 24, 0, savedEndVExit[0], savedEndSky[0], 10, 10,
                     savedEndStyle[0], savedEndColor[0], savedEndAlpha[0]
             );
             ConfigPersistenceManager.saveStructureProfile(p2);
@@ -770,13 +845,35 @@ public final class ClothConfigIntegration {
                 .build());
 
         StructureArenaProfiles.Profile chaosProf = StructureArenaProfiles.getProfile("draconicevolution:chaos_island");
+        int defChaosSky = chaosProf != null ? Math.clamp(chaosProf.extraSkyHeadroomBlocks(), 0, 128) : 24;
+        int defChaosVExit = chaosProf != null ? Math.clamp(chaosProf.verticalExitBufferBlocks(), 4, 64) : 16;
         ArenaBorderStyle defChaosStyle = chaosProf != null ? chaosProf.borderStyle() : ArenaBorderStyle.HEX_SHIELD;
         int defChaosColor = chaosProf != null && chaosProf.borderColor() != 0 ? chaosProf.borderColor() : 0xD500F9;
         float defChaosAlpha = chaosProf != null ? chaosProf.borderAlpha() : 0.85f;
 
+        final int[] savedChaosSky = { defChaosSky };
+        final int[] savedChaosVExit = { defChaosVExit };
         final ArenaBorderStyle[] savedChaosStyle = { defChaosStyle };
         final int[] savedChaosColor = { defChaosColor };
         final float[] savedChaosAlpha = { defChaosAlpha };
+
+        draconicGroup.add(eb.startIntSlider(
+                        Component.translatable("config.scme.structure.sky_headroom"),
+                        defChaosSky, 0, 128)
+                .setDefaultValue(24)
+                .setTextGetter(v -> Component.literal("+" + v + " Blocks"))
+                .setTooltip(Component.translatable("config.scme.structure.sky_headroom.tooltip"))
+                .setSaveConsumer(val -> savedChaosSky[0] = Math.clamp(val, 0, 128))
+                .build());
+
+        draconicGroup.add(eb.startIntSlider(
+                        Component.translatable("config.scme.structure.vertical_leave"),
+                        defChaosVExit, 4, 64)
+                .setDefaultValue(16)
+                .setTextGetter(v -> Component.literal("+" + v + " Blocks"))
+                .setTooltip(Component.translatable("config.scme.structure.vertical_leave.tooltip"))
+                .setSaveConsumer(val -> savedChaosVExit[0] = Math.clamp(val, 4, 64))
+                .build());
 
         draconicGroup.add(eb.startEnumSelector(
                         Component.translatable("config.scme.structure.border_style"),
@@ -807,7 +904,7 @@ public final class ClothConfigIntegration {
 
         pendingSaveActions.add(() -> {
             StructureArenaProfiles.Profile cp = new StructureArenaProfiles.Profile(
-                    "draconicevolution:chaos_island", "Chaos Island", ArenaShape.CIRCLE, 0, 32, 0, 10, 24, 14, 14,
+                    "draconicevolution:chaos_island", "Chaos Island", ArenaShape.CIRCLE, 0, 32, 0, savedChaosVExit[0], savedChaosSky[0], 14, 14,
                     savedChaosStyle[0], savedChaosColor[0], savedChaosAlpha[0]
             );
             ConfigPersistenceManager.saveStructureProfile(cp);
@@ -982,33 +1079,33 @@ public final class ClothConfigIntegration {
                         Component.translatable("config.scme.custom.quick_add.venter"),
                         quickAddVEnter[0],
                         0,
-                        16)
+                        64)
                 .setDefaultValue(0)
                 .setTextGetter(v -> Component.literal(v + " Blocks"))
                 .setTooltip(Component.translatable("config.scme.custom.quick_add.venter.tooltip"))
-                .setSaveConsumer(val -> quickAddVEnter[0] = Math.clamp(val, 0, 16))
+                .setSaveConsumer(val -> quickAddVEnter[0] = Math.clamp(val, 0, 64))
                 .build());
 
         quickAddGroup.add(eb.startIntSlider(
                         Component.translatable("config.scme.custom.quick_add.vexit"),
                         quickAddVExit[0],
                         4,
-                        32)
-                .setDefaultValue(8)
+                        64)
+                .setDefaultValue(16)
                 .setTextGetter(v -> Component.literal("+" + v + " Blocks"))
                 .setTooltip(Component.translatable("config.scme.custom.quick_add.vexit.tooltip"))
-                .setSaveConsumer(val -> quickAddVExit[0] = Math.clamp(val, 4, 32))
+                .setSaveConsumer(val -> quickAddVExit[0] = Math.clamp(val, 4, 64))
                 .build());
 
         quickAddGroup.add(eb.startIntSlider(
                         Component.translatable("config.scme.custom.quick_add.sky"),
                         quickAddSky[0],
                         0,
-                        32)
-                .setDefaultValue(10)
+                        128)
+                .setDefaultValue(20)
                 .setTextGetter(v -> Component.literal(v + " Blocks"))
                 .setTooltip(Component.translatable("config.scme.custom.quick_add.sky.tooltip"))
-                .setSaveConsumer(val -> quickAddSky[0] = Math.clamp(val, 0, 32))
+                .setSaveConsumer(val -> quickAddSky[0] = Math.clamp(val, 0, 128))
                 .build());
 
         quickAddGroup.add(eb.startEnumSelector(
@@ -1229,12 +1326,14 @@ public final class ClothConfigIntegration {
                 .build());
 
         builder.setSavingRunnable(() -> {
+            // 1. Run pendingSaveActions first (including custom_structures list)
             for (Runnable action : pendingSaveActions) {
                 try {
                     action.run();
                 } catch (Exception ignored) {
                 }
             }
+            // 2. Apply per-structure tuning sliders AFTER custom_structures so built-in structure changes are never overwritten
             for (MutableStructureTuning tuning : structureTunings) {
                 try {
                     tuning.applyIfModified();
@@ -1382,6 +1481,36 @@ public final class ClothConfigIntegration {
                     int clamped = Math.clamp(val, 1, 8);
                     if (clamped != tuning.leaveDistanceChunks) {
                         tuning.leaveDistanceChunks = clamped;
+                        tuning.dirty = true;
+                    }
+                })
+                .build());
+
+        sub.add(eb.startIntSlider(
+                        Component.translatable("config.scme.structure.sky_headroom"),
+                        tuning.skyHeadroomBlocks, 0, 128)
+                .setDefaultValue(tuning.defaultSkyHeadroom)
+                .setTextGetter(v -> Component.literal("+" + v + " Blocks"))
+                .setTooltip(Component.translatable("config.scme.structure.sky_headroom.tooltip"))
+                .setSaveConsumer(val -> {
+                    int clamped = Math.clamp(val, 0, 128);
+                    if (clamped != tuning.skyHeadroomBlocks) {
+                        tuning.skyHeadroomBlocks = clamped;
+                        tuning.dirty = true;
+                    }
+                })
+                .build());
+
+        sub.add(eb.startIntSlider(
+                        Component.translatable("config.scme.structure.vertical_leave"),
+                        tuning.verticalExitBufferBlocks, 4, 64)
+                .setDefaultValue(tuning.defaultVerticalExitBuffer)
+                .setTextGetter(v -> Component.literal("+" + v + " Blocks"))
+                .setTooltip(Component.translatable("config.scme.structure.vertical_leave.tooltip"))
+                .setSaveConsumer(val -> {
+                    int clamped = Math.clamp(val, 4, 64);
+                    if (clamped != tuning.verticalExitBufferBlocks) {
+                        tuning.verticalExitBufferBlocks = clamped;
                         tuning.dirty = true;
                     }
                 })

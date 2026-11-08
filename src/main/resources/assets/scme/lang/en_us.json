@@ -39,6 +39,10 @@
   "config.scme.general.leave_threshold_chunks": "Leave Threshold Distance / Breathing Room (Chunks)",
   "config.scme.general.leave_threshold_chunks.tooltip.1": "How many chunks past the structure's enter boundary you can walk before releasing the lock (1..6 chunks).",
   "config.scme.general.leave_threshold_chunks.tooltip.2": "1 chunk = 16 blocks. Prevents rapid lock/unlock flickering when dodging near arena walls.",
+  "config.scme.general.fallback_sky_headroom": "Fallback Ceiling / Sky Height (Blocks)",
+  "config.scme.general.fallback_sky_headroom.tooltip": "How high above the roof of generic surface structures the arena extends into the sky (0..128 blocks, Default: 20).",
+  "config.scme.general.fallback_vertical_leave": "Fallback Vertical Leave Distance (Blocks)",
+  "config.scme.general.fallback_vertical_leave.tooltip": "How far below the structure floor (down hills/slopes) and above the ceiling you can move before unlocking, and where the 3D floor/ceiling barrier caps render (4..64 blocks, Default: 16).",
   "config.scme.general.min_horizontal_span_sum": "Min Generic Structure Footprint (X+Z)",
   "config.scme.general.min_horizontal_span_sum.short": "Min Footprint",
   "config.scme.general.min_horizontal_span_sum.disabled": "0 (Disabled - Allow all sizes)",
@@ -118,5 +122,9 @@
   "config.scme.structure.border_color": "Border Color Tint",
   "config.scme.structure.border_color.tooltip": "Custom hex color tint for this structure's boundary forcefield (0 = default theme color).",
   "config.scme.structure.border_alpha": "Border Opacity",
-  "config.scme.structure.border_alpha.tooltip": "Custom opacity for this structure's boundary forcefield."
+  "config.scme.structure.border_alpha.tooltip": "Custom opacity for this structure's boundary forcefield.",
+  "config.scme.structure.sky_headroom": "Ceiling / Sky Height (Blocks)",
+  "config.scme.structure.sky_headroom.tooltip": "How high above the structure roof the arena extends into the sky (0..128 blocks).",
+  "config.scme.structure.vertical_leave": "Vertical Leave Distance (Blocks)",
+  "config.scme.structure.vertical_leave.tooltip": "How far below the structure floor (down mountain slopes/hills) and above the ceiling you can move before unlocking, and where the 3D floor/ceiling forcefield caps sit (4..64 blocks)."
 }

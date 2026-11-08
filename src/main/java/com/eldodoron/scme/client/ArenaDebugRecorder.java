@@ -285,8 +285,18 @@ public final class ArenaDebugRecorder {
             if (zone.hasBoundedVerticalRange()) {
                 int exitBelow = zone.minBlockY() - zone.verticalExitBufferBlocks();
                 int exitAbove = zone.maxBlockY() + zone.verticalExitBufferBlocks();
-                lines.add(String.format(Locale.ROOT, "Player Y: %.1f | Structure Y: [%d..%d] (Exit < %d or > %d)",
-                        mc.player.getY(), zone.minBlockY(), zone.maxBlockY(), exitBelow, exitAbove));
+                String structId = com.eldodoron.Scme.core.ArenaDetector.extractStructureIdFromZone(zone);
+                com.eldodoron.Scme.core.StructureArenaProfiles.Profile prof = structId != null
+                        ? com.eldodoron.Scme.core.StructureArenaProfiles.getProfile(structId)
+                        : null;
+                net.minecraft.world.level.levelgen.structure.BoundingBox rawBox =
+                        com.eldodoron.Scme.core.ArenaDetector.getCachedStructureBox(zone.id());
+                String rawStr = rawBox != null ? String.format(Locale.ROOT, "Raw:[%d..%d] ", rawBox.minY(), rawBox.maxY()) : "";
+                String tuneStr = prof != null
+                        ? String.format(Locale.ROOT, "Sky:+%d VLeave:+%d", prof.extraSkyHeadroomBlocks(), zone.verticalExitBufferBlocks())
+                        : String.format(Locale.ROOT, "VLeave:+%d", zone.verticalExitBufferBlocks());
+                lines.add(String.format(Locale.ROOT, "Player Y: %.1f | %sEnterY:[%d..%d] | ExitY:[%d..%d] (%s)",
+                        mc.player.getY(), rawStr, zone.minBlockY(), zone.maxBlockY(), exitBelow, exitAbove, tuneStr));
             } else {
                 lines.add(String.format(Locale.ROOT, "Player Y: %.1f | Structure Y: [Unbounded / World Height]",
                         mc.player.getY()));
@@ -353,6 +363,26 @@ public final class ArenaDebugRecorder {
             arenaMap.put("minBlockY", zone.minBlockY());
             arenaMap.put("maxBlockY", zone.maxBlockY());
             arenaMap.put("verticalExitBufferBlocks", zone.verticalExitBufferBlocks());
+            arenaMap.put("exitMinBlockY", zone.minBlockY() - zone.verticalExitBufferBlocks());
+            arenaMap.put("exitMaxBlockY", zone.maxBlockY() + zone.verticalExitBufferBlocks());
+            net.minecraft.world.level.levelgen.structure.BoundingBox rawBox =
+                    com.eldodoron.Scme.core.ArenaDetector.getCachedStructureBox(zone.id());
+            if (rawBox != null) {
+                arenaMap.put("rawStructureMinY", rawBox.minY());
+                arenaMap.put("rawStructureMaxY", rawBox.maxY());
+                arenaMap.put("rawStructureHeightBlocks", rawBox.getYSpan());
+            }
+            String structId = com.eldodoron.Scme.core.ArenaDetector.extractStructureIdFromZone(zone);
+            if (structId != null) {
+                arenaMap.put("structureId", structId);
+                com.eldodoron.Scme.core.StructureArenaProfiles.Profile prof =
+                        com.eldodoron.Scme.core.StructureArenaProfiles.getProfile(structId);
+                if (prof != null) {
+                    arenaMap.put("profileSkyHeadroomBlocks", prof.extraSkyHeadroomBlocks());
+                    arenaMap.put("profileVerticalEnterPaddingBlocks", prof.verticalEnterPaddingBlocks());
+                    arenaMap.put("profileVerticalExitBufferBlocks", prof.verticalExitBufferBlocks());
+                }
+            }
             arenaMap.put("manualLock", zone.manualLock());
             arenaMap.put("totalSquareChunks", zone.totalSquareChunks());
         }
