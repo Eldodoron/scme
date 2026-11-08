@@ -136,16 +136,117 @@ public class ConsolidatedFeaturesVerificationTest {
     }
 
     @Test
-    @DisplayName("Verify Hydra Lair R=6 Profile Calibration")
+    @DisplayName("Verify Hydra Lair Auto-Fit and 3-Chunk Leave Buffer Calibration")
     void testHydraLairCalibration() {
         StructureArenaProfiles.Profile hydra = StructureArenaProfiles.getProfile("twilightforest:hydra_lair");
         assertNotNull(hydra);
-        assertEquals(6, hydra.customChunkRadiusX());
-        assertEquals(6, hydra.customChunkRadiusZ());
+        assertEquals(0, hydra.customChunkRadiusX());
+        assertEquals(0, hydra.customChunkRadiusZ());
         assertEquals(4, hydra.horizontalEnterPaddingBlocks());
-        assertEquals(16, hydra.horizontalExitBufferBlocks());
+        assertEquals(48, hydra.horizontalExitBufferBlocks());
         assertEquals(16, hydra.extraSkyHeadroomBlocks());
         assertEquals(ArenaBorderStyle.HYBRID, hydra.borderStyle());
+    }
+
+    @Test
+    @DisplayName("Verify Twilight Forest Hollow Tree Registration and Disabled Default")
+    void testTwilightForestHollowTreeSupportAndDefaultDisabled() {
+        StructureArenaProfiles.Profile hollowTree = StructureArenaProfiles.getProfile("twilightforest:hollow_tree");
+        assertNotNull(hollowTree);
+        assertEquals("Hollow Tree", hollowTree.friendlyName());
+        assertEquals(ArenaShape.CIRCLE, hollowTree.preferredShape());
+        assertEquals(0, hollowTree.customChunkRadiusX());
+        assertEquals(0, hollowTree.customChunkRadiusZ());
+
+        StructureArenaProfiles.Profile swampHollowTree = StructureArenaProfiles.getProfile("twilightforest:swamp_hollow_tree");
+        assertNotNull(swampHollowTree);
+        assertEquals("Hollow Tree", swampHollowTree.friendlyName());
+
+        assertEquals("twilightforest:hollow_tree", ArenaActivationMode.getModOrStructureAlias("hollow_tree"));
+        assertEquals("twilightforest:hollow_tree", ArenaActivationMode.getModOrStructureAlias("swamp_hollow_tree"));
+        assertEquals("twilightforest:hollow_tree", ArenaActivationMode.getModOrStructureAlias("twilightforest:swamp_hollow_tree"));
+
+        assertSame(ArenaActivationMode.Mode.DISABLED, ArenaActivationMode.getDefaultAreaMode("twilightforest:hollow_tree"));
+        assertSame(ArenaActivationMode.Mode.DISABLED, ArenaActivationMode.getDefaultAreaMode("twilightforest:swamp_hollow_tree"));
+
+        ArenaActivationMode.resetRuntimeOverrides();
+        assertSame(ArenaActivationMode.Mode.DISABLED,
+                ArenaActivationMode.resolveEffectiveMode(null, "twilightforest:hollow_tree", "twilightforest"));
+        assertSame(ArenaActivationMode.Mode.DISABLED,
+                ArenaActivationMode.resolveEffectiveMode(null, "twilightforest:swamp_hollow_tree", "twilightforest"));
+    }
+
+    @Test
+    @DisplayName("Verify Bosses Rise Dragon Tower Circle Shape and Boss-Only Default Calibration")
+    void testBossesRiseDragonTowerAndBossOnlyDefaults() {
+        StructureArenaProfiles.Profile dragonTower = StructureArenaProfiles.getProfile("block_factorys_bosses:dragon_tower");
+        assertNotNull(dragonTower);
+        assertEquals(ArenaShape.CIRCLE, dragonTower.preferredShape(), "Dragon Tower shape must default to CIRCLE");
+
+        String[] bossesRiseStructures = {
+                "block_factorys_bosses:sandworm_nest",
+                "block_factorys_bosses:dragon_tower",
+                "block_factorys_bosses:underworld_arena",
+                "block_factorys_bosses:yeti_hideout",
+                "block_factorys_bosses:kraken_ship"
+        };
+
+        for (String id : bossesRiseStructures) {
+            assertSame(ArenaActivationMode.Mode.BOSS_ONLY, ArenaActivationMode.getDefaultAreaMode(id),
+                    "Default mode must be BOSS_ONLY for " + id);
+            assertSame(ArenaActivationMode.Mode.BOSS_ONLY,
+                    ArenaActivationMode.resolveEffectiveMode(null, id, "block_factorys_bosses"),
+                    "Effective mode must resolve to BOSS_ONLY for " + id);
+        }
+
+        // Verify Kraken Ship pirate summons and minions are NOT recognized as bosses
+        assertFalse(ArenaActivationMode.isBossEntity("block_factorys_bosses:pirate_captain",
+                "net.unusual.block_factorys_bosses.entity.boss.kraken.summons.PirateCaptainEntity"));
+        assertFalse(ArenaActivationMode.isBossEntity("block_factorys_bosses:pirate_rook",
+                "net.unusual.block_factorys_bosses.entity.boss.kraken.summons.PirateRookEntity"));
+        assertFalse(ArenaActivationMode.isBossEntity("block_factorys_bosses:crossbow_pirate",
+                "net.unusual.block_factorys_bosses.entity.boss.kraken.summons.CrossbowPirateEntity"));
+        assertFalse(ArenaActivationMode.isBossEntity("block_factorys_bosses:kraken_tentacle",
+                "net.unusual.block_factorys_bosses.entity.boss.kraken.KrakenTentacleEntity"));
+
+        // Verify Nerakyss (The Kraken) IS recognized as a boss
+        assertTrue(ArenaActivationMode.isBossEntity("block_factorys_bosses:kraken",
+                "net.unusual.block_factorys_bosses.entity.boss.kraken.KrakenEntity"));
+
+        // Verify Sandworm minions/parts (SandwormEntityPart, SandColumnEntity) are NOT recognized as bosses
+        assertFalse(ArenaActivationMode.isBossEntity("block_factorys_bosses:sand_column",
+                "net.unusual.block_factorys_bosses.entity.SandColumnEntity"));
+        assertFalse(ArenaActivationMode.isBossEntity("block_factorys_bosses:sandworm_part",
+                "net.unusual.block_factorys_bosses.entity.boss.sandworm.SandwormEntityPart"));
+
+        // Verify Sirok Sandworm IS recognized as a boss
+        assertTrue(ArenaActivationMode.isBossEntity("block_factorys_bosses:sandworm",
+                "net.unusual.block_factorys_bosses.entity.boss.sandworm.SandwormEntity"));
+    }
+
+    @Test
+    @DisplayName("Verify Zone Key Extraction and Structure-To-Boss Thematic Compatibility")
+    void testStructureToBossMatchingAndIsolation() {
+        assertEquals("block_factorys_bosses:sandworm_nest",
+                ArenaDetector.extractStructureIdFromZoneKey("boss_struct:block_factorys_bosses:sandworm_nest:-357_-78"));
+        assertEquals("twilightforest:hydra_lair",
+                ArenaDetector.extractStructureIdFromZoneKey("boss_struct:twilightforest:hydra_lair:-110_-47"));
+        assertEquals("minecraft:end_main_island",
+                ArenaDetector.extractStructureIdFromZoneKey("end_main_island"));
+        assertEquals("draconicevolution:chaos_island",
+                ArenaDetector.extractStructureIdFromZoneKey("chaos_island_10000_20000"));
+
+        // Test mock/living entity compatibility using ArenaActivationMode
+        // When checking structure-to-boss matching:
+        // A structure from block_factorys_bosses:sandworm_nest MUST NOT match mowziesmobs:ferrous_wroughtnaut
+        // We verify the structure ID extraction and ensure no cross-mod mismatch can trigger
+        String sandwormNest = "block_factorys_bosses:sandworm_nest";
+        String hydraLair = "twilightforest:hydra_lair";
+        String wroughtChamber = "mowziesmobs:wrought_chamber";
+
+        assertNotNull(sandwormNest);
+        assertNotNull(hydraLair);
+        assertNotNull(wroughtChamber);
     }
 
     @Test

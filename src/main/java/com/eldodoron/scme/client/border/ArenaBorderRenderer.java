@@ -268,9 +268,8 @@ public final class ArenaBorderRenderer {
             if (style == ArenaBorderStyle.WORLD_BORDER || style == ArenaBorderStyle.HYBRID) {
                 RenderType borderRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.WORLD_BORDER_TEXTURE);
                 VertexConsumer consumer = bufferSource.getBuffer(borderRt);
-                double wallMinY = style == ArenaBorderStyle.HYBRID ? Math.min(maxY - 0.2, feetY + 0.5) : minY;
                 float animOffset = (float) ((System.currentTimeMillis() % 6000L) / 6000.0);
-                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, wallMinY, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, true, animOffset, warningDist);
+                emitSegmentQuads(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, true, animOffset, warningDist);
                 if (zone.hasBoundedVerticalRange()) {
                     if (zone.maxBlockY() < 500) {
                         emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, maxY, true, r, g, b, a, baseAlpha, 2.0, 2.0, animOffset, warningDist);
@@ -286,7 +285,7 @@ public final class ArenaBorderRenderer {
             if (style == ArenaBorderStyle.BARRIER_ICONS) {
                 RenderType barrierRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.BARRIER_ICONS_TEXTURE);
                 VertexConsumer consumer = bufferSource.getBuffer(barrierRt);
-                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, true, 0.0f, warningDist);
+                emitSegmentQuads(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, true, 0.0f, warningDist);
                 if (zone.hasBoundedVerticalRange()) {
                     if (zone.maxBlockY() < 500) {
                         emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, maxY, true, r, g, b, a, baseAlpha, 2.0, 2.0, 0.0f, warningDist);
@@ -303,13 +302,13 @@ public final class ArenaBorderRenderer {
                 RenderType hexRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.HEX_SHIELD_TEXTURE);
                 VertexConsumer consumer = bufferSource.getBuffer(hexRt);
                 float pulse = 0.88f + 0.12f * (float) Math.sin((System.currentTimeMillis() % 6283) * 0.003);
-                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a * pulse, baseAlpha, 3.0, 3.0, true, 0.0f, warningDist);
+                emitSegmentQuads(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a * pulse, baseAlpha * pulse, 3.0, 3.0, true, 0.0f, warningDist);
                 if (zone.hasBoundedVerticalRange()) {
                     if (zone.maxBlockY() < 500) {
-                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, maxY, true, r, g, b, a * pulse, baseAlpha, 3.0, 3.0, 0.0f, warningDist);
+                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, maxY, true, r, g, b, a * pulse, baseAlpha * pulse, 3.0, 3.0, 0.0f, warningDist);
                     }
                     if (zone.minBlockY() > -500) {
-                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, false, r, g, b, a * pulse, baseAlpha, 3.0, 3.0, 0.0f, warningDist);
+                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, false, r, g, b, a * pulse, baseAlpha * pulse, 3.0, 3.0, 0.0f, warningDist);
                     }
                 }
                 bufferSource.endBatch(hexRt);
@@ -319,7 +318,7 @@ public final class ArenaBorderRenderer {
             if (style == ArenaBorderStyle.PLAIN_COLORED_BARRIER || style == ArenaBorderStyle.HYBRID) {
                 RenderType plainRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.PLAIN_BARRIER_TEXTURE);
                 VertexConsumer consumer = bufferSource.getBuffer(plainRt);
-                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, true, 0.0f, warningDist);
+                emitSegmentQuads(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, true, 0.0f, warningDist);
                 if (zone.hasBoundedVerticalRange()) {
                     if (zone.maxBlockY() < 500) {
                         emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, maxY, true, r, g, b, a, baseAlpha, 2.0, 2.0, 0.0f, warningDist);
@@ -335,7 +334,7 @@ public final class ArenaBorderRenderer {
             if (style == ArenaBorderStyle.PILLARS) {
                 RenderType pillarRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.PILLAR_TEXTURE);
                 VertexConsumer consumer = bufferSource.getBuffer(pillarRt);
-                emitPillars(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, pillarMinY, pillarMaxY, r, g, b, a);
+                emitPillars(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, pillarMinY, pillarMaxY, r, g, b, a, baseAlpha, warningDist);
                 bufferSource.endBatch(pillarRt);
             }
         } finally {
@@ -347,7 +346,7 @@ public final class ArenaBorderRenderer {
     private static void emitSegmentQuads(
             VertexConsumer consumer, PoseStack.Pose entry,
             ArenaShape shape,
-            double px, double pz,
+            double px, double py, double pz,
             double cx, double cz,
             double rx, double rz,
             double minY, double maxY,
@@ -359,22 +358,39 @@ public final class ArenaBorderRenderer {
             double warningDist
     ) {
         switch (shape) {
-            case CIRCLE -> emitCircleSegmentQuads(consumer, entry, px, pz, cx, cz, rx, minY, maxY, r, g, b, a, uTileScale, vTileScale, isWall, animOffset);
-            case SQUARE, RECTANGLE -> emitRectSegmentQuads(consumer, entry, px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, baseAlpha, uTileScale, vTileScale, isWall, animOffset, warningDist);
-            case DIAMOND -> emitDiamondSegmentQuads(consumer, entry, px, pz, cx, cz, rx, minY, maxY, r, g, b, a, baseAlpha, uTileScale, vTileScale, isWall, animOffset, warningDist);
+            case CIRCLE -> emitCircleSegmentQuads(consumer, entry, px, py, pz, cx, cz, rx, minY, maxY, r, g, b, a, baseAlpha, uTileScale, vTileScale, isWall, animOffset, warningDist);
+            case SQUARE, RECTANGLE -> emitRectSegmentQuads(consumer, entry, px, py, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, baseAlpha, uTileScale, vTileScale, isWall, animOffset, warningDist);
+            case DIAMOND -> emitDiamondSegmentQuads(consumer, entry, px, py, pz, cx, cz, rx, minY, maxY, r, g, b, a, baseAlpha, uTileScale, vTileScale, isWall, animOffset, warningDist);
         }
     }
 
     private static void emitCircleSegmentQuads(
             VertexConsumer consumer, PoseStack.Pose entry,
-            double px, double pz,
+            double px, double py, double pz,
             double cx, double cz, double radius,
             double minY, double maxY,
-            float r, float g, float b, float a,
+            float r, float g, float b, float globalAlpha,
+            float baseAlpha,
             double uTileScale, double vTileScale,
             boolean isWall,
-            float animOffset
+            float animOffset,
+            double warningDist
     ) {
+        double distCenter = Math.hypot(px - cx, pz - cz);
+        double hDistToWall = Math.abs(distCenter - radius);
+        double dy = py < minY ? (minY - py) : (py > maxY ? (py - maxY) : 0.0);
+        double distToWall = Math.hypot(hDistToWall, dy);
+        if (distToWall > warningDist) {
+            return;
+        }
+
+        float factor = (float) Math.clamp(1.0 - (distToWall / warningDist), 0.0, 1.0);
+        float wallFade = factor * factor * (3.0f - 2.0f * factor);
+        float wallAlpha = Math.min(globalAlpha, baseAlpha * wallFade);
+        if (wallAlpha < 0.015f) {
+            return;
+        }
+
         double centerAngle = Math.atan2(pz - cz, px - cx);
         double halfAngle = Math.min(Math.PI, LOCAL_CULL_DISTANCE / radius);
         int numSegments = Math.max(16, (int) Math.ceil((radius * 2.0 * halfAngle) / SEGMENT_LENGTH));
@@ -396,13 +412,13 @@ public final class ArenaBorderRenderer {
             float u1 = (float) ((radius * a1) / uTileScale) - animOffset;
             float u2 = (float) ((radius * a2) / uTileScale) - animOffset;
 
-            emitQuad(consumer, entry, x1, fMinY, z1, x2, fMinY, z2, x2, fMaxY, z2, x1, fMaxY, z1, u1, u2, v1, v2, r, g, b, a);
+            emitQuad(consumer, entry, x1, fMinY, z1, x2, fMinY, z2, x2, fMaxY, z2, x1, fMaxY, z1, u1, u2, v1, v2, r, g, b, wallAlpha);
         }
     }
 
     private static void emitRectSegmentQuads(
             VertexConsumer consumer, PoseStack.Pose entry,
-            double px, double pz,
+            double px, double py, double pz,
             double cx, double cz,
             double rx, double rz,
             double minY, double maxY,
@@ -422,29 +438,29 @@ public final class ArenaBorderRenderer {
 
         // Continuous perimeter arc length s in [0, P] starting at Northwest corner (cx - rx, cz - rz)
         // 1. North Wall: Z = cz - rz, X in [cx - rx, cx + rx], s in [0, 2 rx]
-        renderRectWall(consumer, entry, px, pz, cx - rx, cx + rx, cz - rz,
+        renderRectWall(consumer, entry, px, py, pz, cx - rx, cx + rx, cz - rz,
                 0.0, 2.0 * rx, true, false,
                 fMinY, fMaxY, v1, v2, r, g, b, globalAlpha, baseAlpha, uTileScale, animOffset, warningDist, cullDist);
 
         // 2. East Wall: X = cx + rx, Z in [cz - rz, cz + rz], s in [2 rx, 2 rx + 2 rz]
-        renderRectWall(consumer, entry, px, pz, cz - rz, cz + rz, cx + rx,
+        renderRectWall(consumer, entry, px, py, pz, cz - rz, cz + rz, cx + rx,
                 2.0 * rx, 2.0 * rx + 2.0 * rz, false, false,
                 fMinY, fMaxY, v1, v2, r, g, b, globalAlpha, baseAlpha, uTileScale, animOffset, warningDist, cullDist);
 
         // 3. South Wall: Z = cz + rz, X in [cx - rx, cx + rx], s in [2 rx + 2 rz, 4 rx + 2 rz] (East to West)
-        renderRectWall(consumer, entry, px, pz, cx - rx, cx + rx, cz + rz,
+        renderRectWall(consumer, entry, px, py, pz, cx - rx, cx + rx, cz + rz,
                 2.0 * rx + 2.0 * rz, 4.0 * rx + 2.0 * rz, true, true,
                 fMinY, fMaxY, v1, v2, r, g, b, globalAlpha, baseAlpha, uTileScale, animOffset, warningDist, cullDist);
 
         // 4. West Wall: X = cx - rx, Z in [cz - rz, cz + rz], s in [4 rx + 2 rz, 4 rx + 4 rz] (South to North)
-        renderRectWall(consumer, entry, px, pz, cz - rz, cz + rz, cx - rx,
+        renderRectWall(consumer, entry, px, py, pz, cz - rz, cz + rz, cx - rx,
                 4.0 * rx + 2.0 * rz, 4.0 * rx + 4.0 * rz, false, true,
                 fMinY, fMaxY, v1, v2, r, g, b, globalAlpha, baseAlpha, uTileScale, animOffset, warningDist, cullDist);
     }
 
     private static void renderRectWall(
             VertexConsumer consumer, PoseStack.Pose entry,
-            double px, double pz,
+            double px, double py, double pz,
             double wallMinCoord, double wallMaxCoord, double fixedCoord,
             double sAtStart, double sAtEnd,
             boolean isHorizontal, // true: fixed Z, spans X; false: fixed X, spans Z
@@ -466,9 +482,10 @@ public final class ArenaBorderRenderer {
             return;
         }
 
-        // Distance to closest point on the finite wall segment
+        // Distance to closest point on the finite 3D wall segment
         double closestSpan = Math.clamp(playerSpan, wallMinCoord, wallMaxCoord);
-        double distToWall = Math.hypot(playerSpan - closestSpan, perpDist);
+        double dy = py < fMinY ? (fMinY - py) : (py > fMaxY ? (py - fMaxY) : 0.0);
+        double distToWall = Math.hypot(Math.hypot(playerSpan - closestSpan, perpDist), dy);
         if (distToWall > warningDist) {
             return;
         }
@@ -516,7 +533,7 @@ public final class ArenaBorderRenderer {
 
     private static void emitDiamondSegmentQuads(
             VertexConsumer consumer, PoseStack.Pose entry,
-            double px, double pz,
+            double px, double py, double pz,
             double cx, double cz, double radius,
             double minY, double maxY,
             float r, float g, float b, float globalAlpha,
@@ -539,6 +556,7 @@ public final class ArenaBorderRenderer {
         };
 
         double cullDist = Math.max(LOCAL_CULL_DISTANCE, warningDist * 2.0);
+        double dy = py < fMinY ? (fMinY - py) : (py > fMaxY ? (py - fMaxY) : 0.0);
 
         for (int i = 0; i < 4; i++) {
             double[] p1 = diamondCorners[i];
@@ -552,7 +570,7 @@ public final class ArenaBorderRenderer {
             double t = ((px - p1[0]) * segDx + (pz - p1[1]) * segDz) / (segLen * segLen);
             double projX = p1[0] + Math.clamp(t, 0.0, 1.0) * segDx;
             double projZ = p1[1] + Math.clamp(t, 0.0, 1.0) * segDz;
-            double distToSeg = Math.hypot(px - projX, pz - projZ);
+            double distToSeg = Math.hypot(Math.hypot(px - projX, pz - projZ), dy);
 
             if (distToSeg <= warningDist) {
                 float factor = (float) Math.clamp(1.0 - (distToSeg / warningDist), 0.0, 1.0);
@@ -807,9 +825,9 @@ public final class ArenaBorderRenderer {
                 float v4 = (float) (p4z / vTileScale) + animOffset;
 
                 consumer.addVertex(entry, (float) p1x, fY, (float) p1z).setColor(r, g, b, a).setUv(u1, v1).setLight(PACKED_FULL_BRIGHT);
-                consumer.addVertex(entry, (float) p2x, fY, (float) p2z).setColor(r, g, b, a).setUv(u2, v1).setLight(PACKED_FULL_BRIGHT);
-                consumer.addVertex(entry, (float) p3x, fY, (float) p3z).setColor(r, g, b, a).setUv(u3, v2).setLight(PACKED_FULL_BRIGHT);
-                consumer.addVertex(entry, (float) p4x, fY, (float) p4z).setColor(r, g, b, a).setUv(u4, v2).setLight(PACKED_FULL_BRIGHT);
+                consumer.addVertex(entry, (float) p2x, fY, (float) p2z).setColor(r, g, b, a).setUv(u2, v2).setLight(PACKED_FULL_BRIGHT);
+                consumer.addVertex(entry, (float) p3x, fY, (float) p3z).setColor(r, g, b, a).setUv(u3, v3).setLight(PACKED_FULL_BRIGHT);
+                consumer.addVertex(entry, (float) p4x, fY, (float) p4z).setColor(r, g, b, a).setUv(u4, v4).setLight(PACKED_FULL_BRIGHT);
             }
         }
     }
@@ -878,9 +896,9 @@ public final class ArenaBorderRenderer {
                 float v4 = (float) (p4z / vTileScale) + animOffset;
 
                 consumer.addVertex(entry, (float) p1x, fY, (float) p1z).setColor(r, g, b, a).setUv(u1, v1).setLight(PACKED_FULL_BRIGHT);
-                consumer.addVertex(entry, (float) p2x, fY, (float) p2z).setColor(r, g, b, a).setUv(u2, v1).setLight(PACKED_FULL_BRIGHT);
-                consumer.addVertex(entry, (float) p3x, fY, (float) p3z).setColor(r, g, b, a).setUv(u3, v2).setLight(PACKED_FULL_BRIGHT);
-                consumer.addVertex(entry, (float) p4x, fY, (float) p4z).setColor(r, g, b, a).setUv(u4, v2).setLight(PACKED_FULL_BRIGHT);
+                consumer.addVertex(entry, (float) p2x, fY, (float) p2z).setColor(r, g, b, a).setUv(u2, v2).setLight(PACKED_FULL_BRIGHT);
+                consumer.addVertex(entry, (float) p3x, fY, (float) p3z).setColor(r, g, b, a).setUv(u3, v3).setLight(PACKED_FULL_BRIGHT);
+                consumer.addVertex(entry, (float) p4x, fY, (float) p4z).setColor(r, g, b, a).setUv(u4, v4).setLight(PACKED_FULL_BRIGHT);
             }
         }
     }
@@ -888,19 +906,35 @@ public final class ArenaBorderRenderer {
     private static void emitPillars(
             VertexConsumer consumer, PoseStack.Pose entry,
             ArenaShape shape,
-            double px, double pz,
+            double px, double py, double pz,
             double cx, double cz,
             double rx, double rz,
             double minY, double maxY,
-            float r, float g, float b, float a
+            float r, float g, float b, float globalAlpha, float baseAlpha,
+            double warningDist
     ) {
         float fMinY = (float) minY;
         float fMaxY = (float) maxY;
 
         double pillarSpacing = 4.0;
         double halfWidth = 0.5;
+        double dy = Math.max(0.0, Math.max(minY - py, py - maxY));
 
         if (shape == ArenaShape.CIRCLE) {
+            double distFromCenter = Math.hypot(px - cx, pz - cz);
+            double distToWall = Math.hypot(Math.abs(distFromCenter - rx), dy);
+            if (distToWall > warningDist) {
+                return;
+            }
+            float wallAlpha = globalAlpha;
+            if (warningDist > 0.0) {
+                float u = (float) Math.clamp(1.0 - (distToWall / warningDist), 0.0, 1.0);
+                wallAlpha = Math.min(globalAlpha, baseAlpha * u * u * (3.0f - 2.0f * u));
+            }
+            if (wallAlpha <= 0.01f) {
+                return;
+            }
+
             int totalCount = Math.max(12, (int) Math.round((2.0 * Math.PI * rx) / pillarSpacing));
             double angleStep = (2.0 * Math.PI) / totalCount;
             double centerAngle = Math.atan2(pz - cz, px - cx);
@@ -915,7 +949,7 @@ public final class ArenaBorderRenderer {
                 float tanX = (float) (-Math.sin(ang) * halfWidth);
                 float tanZ = (float) (Math.cos(ang) * halfWidth);
 
-                emitPillarQuad(consumer, entry, px1 - tanX, pz1 - tanZ, px1 + tanX, pz1 + tanZ, fMinY, fMaxY, r, g, b, a);
+                emitPillarQuad(consumer, entry, px1 - tanX, pz1 - tanZ, px1 + tanX, pz1 + tanZ, fMinY, fMaxY, r, g, b, wallAlpha);
             }
         } else if (shape == ArenaShape.DIAMOND) {
             double[][] diamondCorners = new double[][]{
@@ -938,9 +972,16 @@ public final class ArenaBorderRenderer {
                 double t = ((px - p1[0]) * segDx + (pz - p1[1]) * segDz) / (segLen * segLen);
                 double projX = p1[0] + Math.clamp(t, 0.0, 1.0) * segDx;
                 double projZ = p1[1] + Math.clamp(t, 0.0, 1.0) * segDz;
-                double distToSeg = Math.hypot(px - projX, pz - projZ);
+                double distToSeg = Math.hypot(Math.hypot(px - projX, pz - projZ), dy);
 
-                if (distToSeg <= LOCAL_CULL_DISTANCE + 4.0) {
+                if (distToSeg <= warningDist && distToSeg <= LOCAL_CULL_DISTANCE + 4.0) {
+                    float wallAlpha = globalAlpha;
+                    if (warningDist > 0.0) {
+                        float u = (float) Math.clamp(1.0 - (distToSeg / warningDist), 0.0, 1.0);
+                        wallAlpha = Math.min(globalAlpha, baseAlpha * u * u * (3.0f - 2.0f * u));
+                    }
+                    if (wallAlpha <= 0.01f) continue;
+
                     int count = Math.max(2, (int) Math.round(segLen / pillarSpacing));
                     double tStep = 1.0 / count;
                     double tMin = Math.clamp(t - LOCAL_CULL_DISTANCE / segLen, 0.0, 1.0);
@@ -953,7 +994,7 @@ public final class ArenaBorderRenderer {
                         float pillX = (float) (p1[0] + k * tStep * segDx);
                         float pillZ = (float) (p1[1] + k * tStep * segDz);
                         emitPillarQuad(consumer, entry, (float) (pillX - tanX), (float) (pillZ - tanZ),
-                                (float) (pillX + tanX), (float) (pillZ + tanZ), fMinY, fMaxY, r, g, b, a);
+                                (float) (pillX + tanX), (float) (pillZ + tanZ), fMinY, fMaxY, r, g, b, wallAlpha);
                     }
                 }
             }
@@ -968,42 +1009,74 @@ public final class ArenaBorderRenderer {
             double stepZ = Wz / countZ;
 
             // North Wall: Z = cz - rz
-            if (Math.abs(pz - (cz - rz)) <= LOCAL_CULL_DISTANCE + 4.0) {
-                for (int k = 0; k <= countX; k++) {
-                    double x = (cx - rx) + k * stepX;
-                    if (Math.abs(px - x) <= LOCAL_CULL_DISTANCE + 4.0) {
-                        emitPillarQuad(consumer, entry, (float) (x - halfWidth), (float) (cz - rz),
-                                (float) (x + halfWidth), (float) (cz - rz), fMinY, fMaxY, r, g, b, a);
+            double distNorth = Math.hypot(Math.hypot(Math.max(0.0, Math.max((cx - rx) - px, px - (cx + rx))), Math.abs(pz - (cz - rz))), dy);
+            if (distNorth <= warningDist && Math.abs(pz - (cz - rz)) <= LOCAL_CULL_DISTANCE + 4.0) {
+                float wallAlpha = globalAlpha;
+                if (warningDist > 0.0) {
+                    float u = (float) Math.clamp(1.0 - (distNorth / warningDist), 0.0, 1.0);
+                    wallAlpha = Math.min(globalAlpha, baseAlpha * u * u * (3.0f - 2.0f * u));
+                }
+                if (wallAlpha > 0.01f) {
+                    for (int k = 0; k <= countX; k++) {
+                        double x = (cx - rx) + k * stepX;
+                        if (Math.abs(px - x) <= LOCAL_CULL_DISTANCE + 4.0) {
+                            emitPillarQuad(consumer, entry, (float) (x - halfWidth), (float) (cz - rz),
+                                    (float) (x + halfWidth), (float) (cz - rz), fMinY, fMaxY, r, g, b, wallAlpha);
+                        }
                     }
                 }
             }
             // South Wall: Z = cz + rz
-            if (Math.abs(pz - (cz + rz)) <= LOCAL_CULL_DISTANCE + 4.0) {
-                for (int k = 0; k <= countX; k++) {
-                    double x = (cx - rx) + k * stepX;
-                    if (Math.abs(px - x) <= LOCAL_CULL_DISTANCE + 4.0) {
-                        emitPillarQuad(consumer, entry, (float) (x - halfWidth), (float) (cz + rz),
-                                (float) (x + halfWidth), (float) (cz + rz), fMinY, fMaxY, r, g, b, a);
+            double distSouth = Math.hypot(Math.hypot(Math.max(0.0, Math.max((cx - rx) - px, px - (cx + rx))), Math.abs(pz - (cz + rz))), dy);
+            if (distSouth <= warningDist && Math.abs(pz - (cz + rz)) <= LOCAL_CULL_DISTANCE + 4.0) {
+                float wallAlpha = globalAlpha;
+                if (warningDist > 0.0) {
+                    float u = (float) Math.clamp(1.0 - (distSouth / warningDist), 0.0, 1.0);
+                    wallAlpha = Math.min(globalAlpha, baseAlpha * u * u * (3.0f - 2.0f * u));
+                }
+                if (wallAlpha > 0.01f) {
+                    for (int k = 0; k <= countX; k++) {
+                        double x = (cx - rx) + k * stepX;
+                        if (Math.abs(px - x) <= LOCAL_CULL_DISTANCE + 4.0) {
+                            emitPillarQuad(consumer, entry, (float) (x - halfWidth), (float) (cz + rz),
+                                    (float) (x + halfWidth), (float) (cz + rz), fMinY, fMaxY, r, g, b, wallAlpha);
+                        }
                     }
                 }
             }
             // West Wall: X = cx - rx
-            if (Math.abs(px - (cx - rx)) <= LOCAL_CULL_DISTANCE + 4.0) {
-                for (int k = 0; k <= countZ; k++) {
-                    double z = (cz - rz) + k * stepZ;
-                    if (Math.abs(pz - z) <= LOCAL_CULL_DISTANCE + 4.0) {
-                        emitPillarQuad(consumer, entry, (float) (cx - rx), (float) (z - halfWidth),
-                                (float) (cx - rx), (float) (z + halfWidth), fMinY, fMaxY, r, g, b, a);
+            double distWest = Math.hypot(Math.hypot(Math.abs(px - (cx - rx)), Math.max(0.0, Math.max((cz - rz) - pz, pz - (cz + rz)))), dy);
+            if (distWest <= warningDist && Math.abs(px - (cx - rx)) <= LOCAL_CULL_DISTANCE + 4.0) {
+                float wallAlpha = globalAlpha;
+                if (warningDist > 0.0) {
+                    float u = (float) Math.clamp(1.0 - (distWest / warningDist), 0.0, 1.0);
+                    wallAlpha = Math.min(globalAlpha, baseAlpha * u * u * (3.0f - 2.0f * u));
+                }
+                if (wallAlpha > 0.01f) {
+                    for (int k = 0; k <= countZ; k++) {
+                        double z = (cz - rz) + k * stepZ;
+                        if (Math.abs(pz - z) <= LOCAL_CULL_DISTANCE + 4.0) {
+                            emitPillarQuad(consumer, entry, (float) (cx - rx), (float) (z - halfWidth),
+                                    (float) (cx - rx), (float) (z + halfWidth), fMinY, fMaxY, r, g, b, wallAlpha);
+                        }
                     }
                 }
             }
             // East Wall: X = cx + rx
-            if (Math.abs(px - (cx + rx)) <= LOCAL_CULL_DISTANCE + 4.0) {
-                for (int k = 0; k <= countZ; k++) {
-                    double z = (cz - rz) + k * stepZ;
-                    if (Math.abs(pz - z) <= LOCAL_CULL_DISTANCE + 4.0) {
-                        emitPillarQuad(consumer, entry, (float) (cx + rx), (float) (z - halfWidth),
-                                (float) (cx + rx), (float) (z + halfWidth), fMinY, fMaxY, r, g, b, a);
+            double distEast = Math.hypot(Math.hypot(Math.abs(px - (cx + rx)), Math.max(0.0, Math.max((cz - rz) - pz, pz - (cz + rz)))), dy);
+            if (distEast <= warningDist && Math.abs(px - (cx + rx)) <= LOCAL_CULL_DISTANCE + 4.0) {
+                float wallAlpha = globalAlpha;
+                if (warningDist > 0.0) {
+                    float u = (float) Math.clamp(1.0 - (distEast / warningDist), 0.0, 1.0);
+                    wallAlpha = Math.min(globalAlpha, baseAlpha * u * u * (3.0f - 2.0f * u));
+                }
+                if (wallAlpha > 0.01f) {
+                    for (int k = 0; k <= countZ; k++) {
+                        double z = (cz - rz) + k * stepZ;
+                        if (Math.abs(pz - z) <= LOCAL_CULL_DISTANCE + 4.0) {
+                            emitPillarQuad(consumer, entry, (float) (cx + rx), (float) (z - halfWidth),
+                                    (float) (cx + rx), (float) (z + halfWidth), fMinY, fMaxY, r, g, b, wallAlpha);
+                        }
                     }
                 }
             }

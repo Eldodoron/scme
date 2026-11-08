@@ -2,6 +2,7 @@ package com.eldodoron.Scme.core;
 
 import com.eldodoron.Scme.Scme;
 import com.eldodoron.Scme.config.ScmeConfig;
+import net.minecraft.world.entity.LivingEntity;
 
 import java.util.Collections;
 import java.util.Locale;
@@ -79,7 +80,15 @@ public final class ArenaActivationMode {
     );
 
     private static volatile Mode runtimeGlobalModeOverride = null;
-    private static final Map<String, Mode> AREA_MODES = new ConcurrentHashMap<>();
+    private static final Map<String, Mode> DEFAULT_AREA_MODES = Map.of(
+            "twilightforest:hollow_tree", Mode.DISABLED,
+            "block_factorys_bosses:sandworm_nest", Mode.BOSS_ONLY,
+            "block_factorys_bosses:dragon_tower", Mode.BOSS_ONLY,
+            "block_factorys_bosses:underworld_arena", Mode.BOSS_ONLY,
+            "block_factorys_bosses:yeti_hideout", Mode.BOSS_ONLY,
+            "block_factorys_bosses:kraken_ship", Mode.BOSS_ONLY
+    );
+    private static final Map<String, Mode> AREA_MODES = new ConcurrentHashMap<>(DEFAULT_AREA_MODES);
     private static final Map<String, Mode> MOD_MODES = new ConcurrentHashMap<>();
     private static final Set<String> DISABLED_ENTITIES = ConcurrentHashMap.newKeySet();
     private static volatile boolean rulesLoaded = false;
@@ -95,7 +104,38 @@ public final class ArenaActivationMode {
         if (clean.equals("desert_temple") || clean.equals("desert_pyramid") || clean.equals("minecraft:desert_temple")) {
             return "minecraft:desert_pyramid";
         }
+        if (clean.equals("hollow_tree") || clean.equals("swamp_hollow_tree") || clean.equals("twilightforest:swamp_hollow_tree")) {
+            return "twilightforest:hollow_tree";
+        }
+        if (clean.equals("dragon_tower") || clean.equals("block_factorys_bosses:dragon_tower")) {
+            return "block_factorys_bosses:dragon_tower";
+        }
+        if (clean.equals("sandworm_nest") || clean.equals("block_factorys_bosses:sandworm_nest")) {
+            return "block_factorys_bosses:sandworm_nest";
+        }
+        if (clean.equals("underworld_arena") || clean.equals("block_factorys_bosses:underworld_arena")) {
+            return "block_factorys_bosses:underworld_arena";
+        }
+        if (clean.equals("yeti_hideout") || clean.equals("block_factorys_bosses:yeti_hideout")) {
+            return "block_factorys_bosses:yeti_hideout";
+        }
+        if (clean.equals("kraken_ship") || clean.equals("block_factorys_bosses:kraken_ship")) {
+            return "block_factorys_bosses:kraken_ship";
+        }
         return null;
+    }
+
+    public static Mode getDefaultAreaMode(String areaOrStructureId) {
+        if (areaOrStructureId == null || areaOrStructureId.isBlank()) {
+            return null;
+        }
+        String clean = areaOrStructureId.trim().toLowerCase(Locale.ROOT);
+        Mode m = DEFAULT_AREA_MODES.get(clean);
+        if (m != null) {
+            return m;
+        }
+        String alias = getModOrStructureAlias(clean);
+        return alias != null ? DEFAULT_AREA_MODES.get(alias) : null;
     }
 
     public static void reloadFromConfig() {
@@ -113,6 +153,7 @@ public final class ArenaActivationMode {
             }
             rulesLoaded = true;
             AREA_MODES.clear();
+            AREA_MODES.putAll(DEFAULT_AREA_MODES);
             MOD_MODES.clear();
             DISABLED_ENTITIES.clear();
 
@@ -137,21 +178,39 @@ public final class ArenaActivationMode {
                     }
                 } else if (key.startsWith("mod:")) {
                     String modId = key.substring("mod:".length()).trim();
-                    Mode mode = Mode.fromString(val, Mode.ALWAYS_ON_ENTER);
-                    MOD_MODES.put(modId, mode);
-                    String alias = getModOrStructureAlias(modId);
-                    if (alias != null) MOD_MODES.put(alias, mode);
+                    if (val.equals("follow_global") || val.equals("default")) {
+                        MOD_MODES.remove(modId);
+                        String alias = getModOrStructureAlias(modId);
+                        if (alias != null) MOD_MODES.remove(alias);
+                    } else {
+                        Mode mode = Mode.fromString(val, Mode.ALWAYS_ON_ENTER);
+                        MOD_MODES.put(modId, mode);
+                        String alias = getModOrStructureAlias(modId);
+                        if (alias != null) MOD_MODES.put(alias, mode);
+                    }
                 } else if (key.startsWith("area:")) {
                     String areaId = key.substring("area:".length()).trim();
-                    Mode mode = Mode.fromString(val, Mode.ALWAYS_ON_ENTER);
-                    AREA_MODES.put(areaId, mode);
-                    String alias = getModOrStructureAlias(areaId);
-                    if (alias != null) AREA_MODES.put(alias, mode);
+                    if (val.equals("follow_global") || val.equals("default")) {
+                        AREA_MODES.remove(areaId);
+                        String alias = getModOrStructureAlias(areaId);
+                        if (alias != null) AREA_MODES.remove(alias);
+                    } else {
+                        Mode mode = Mode.fromString(val, Mode.ALWAYS_ON_ENTER);
+                        AREA_MODES.put(areaId, mode);
+                        String alias = getModOrStructureAlias(areaId);
+                        if (alias != null) AREA_MODES.put(alias, mode);
+                    }
                 } else {
-                    Mode mode = Mode.fromString(val, Mode.ALWAYS_ON_ENTER);
-                    AREA_MODES.put(key, mode);
-                    String alias = getModOrStructureAlias(key);
-                    if (alias != null) AREA_MODES.put(alias, mode);
+                    if (val.equals("follow_global") || val.equals("default")) {
+                        AREA_MODES.remove(key);
+                        String alias = getModOrStructureAlias(key);
+                        if (alias != null) AREA_MODES.remove(alias);
+                    } else {
+                        Mode mode = Mode.fromString(val, Mode.ALWAYS_ON_ENTER);
+                        AREA_MODES.put(key, mode);
+                        String alias = getModOrStructureAlias(key);
+                        if (alias != null) AREA_MODES.put(alias, mode);
+                    }
                 }
             }
         } catch (Exception e) {
@@ -176,6 +235,7 @@ public final class ArenaActivationMode {
     public static void resetRuntimeOverrides() {
         runtimeGlobalModeOverride = null;
         AREA_MODES.clear();
+        AREA_MODES.putAll(DEFAULT_AREA_MODES);
         MOD_MODES.clear();
         DISABLED_ENTITIES.clear();
         rulesLoaded = false;
@@ -283,44 +343,203 @@ public final class ArenaActivationMode {
             return true;
         }
 
+        // Strip package qualifiers if a fully-qualified class name was passed
+        String simpleClass = lowerClass;
+        int lastDot = simpleClass.lastIndexOf('.');
+        if (lastDot >= 0) {
+            simpleClass = simpleClass.substring(lastDot + 1);
+        }
+
+        // Extract ID path (without namespace) to avoid matching namespace names like "block_factorys_bosses"
+        String idPath = lowerId;
+        int colon = idPath.indexOf(':');
+        if (colon >= 0) {
+            idPath = idPath.substring(colon + 1);
+        }
+
+        // Explicitly exclude non-boss summons, minions, decorative props, and appendages
+        if (idPath.contains("tentacle") || idPath.contains("cannon") || idPath.contains("pirate")
+                || idPath.endsWith("_guard") || idPath.contains("_guard_") || idPath.contains("minion")
+                || idPath.contains("projectile") || idPath.contains("spit")
+                || idPath.contains("part") || idPath.contains("column")
+                || idPath.contains("anchor") || idPath.contains("crate") || idPath.contains("cage")
+                || simpleClass.contains("tentacle") || simpleClass.contains("cannon") || simpleClass.contains("pirate")
+                || simpleClass.contains("projectile") || simpleClass.contains("guard")
+                || simpleClass.contains("part") || simpleClass.contains("column")) {
+            return false;
+        }
+
         if (lowerId.equals("minecraft:elder_guardian") || lowerId.equals("minecraft:warden")
-                || lowerClass.contains("elderguardian") || lowerClass.contains("warden")) {
+                || simpleClass.contains("elderguardian") || simpleClass.contains("warden")) {
             return true;
         }
 
-        if (lowerClass.contains("chaosguardian") || lowerClass.contains("draconicguardian") || lowerClass.contains("draconic_guardian")
-                || (lowerId.contains("draconicevolution") && (lowerId.contains("guardian") || lowerClass.contains("guardian")))
-                || lowerClass.contains("boss") || lowerClass.contains("dragon") || lowerId.contains("dragon")
-                || lowerClass.contains("ignis")
-                || lowerClass.contains("harbinger") || lowerClass.contains("leviathan")
-                || lowerClass.contains("netherite_monstrosity") || lowerClass.contains("maledictus")
-                || lowerClass.contains("scyll") || lowerClass.contains("ancient_remnant")
-                || lowerClass.contains("ender_guardian") || lowerClass.contains("ender_golem")
-                || lowerClass.contains("ignited_revenant") || lowerClass.contains("amethyst_crab")
-                || lowerClass.contains("kobolediator")
-                || lowerClass.contains("lich") || lowerClass.contains("obsidilith")
-                || lowerClass.contains("gauntlet") || lowerClass.contains("void_blossom")
-                || lowerClass.contains("hydra") || lowerClass.contains("naga")
-                || lowerClass.contains("ur_ghast") || lowerClass.contains("snow_queen")
-                || lowerClass.contains("wroughtnaut") || lowerClass.contains("frostmaw")
-                || lowerClass.contains("umvuthi") || lowerId.contains("bosses_of_mass_destruction")
-                || lowerClass.contains("titan") || lowerClass.contains("overlord")
-                || lowerClass.contains("champion") || lowerClass.contains("colossus")
-                || lowerClass.contains("tyrant") || lowerClass.contains("behemoth")
-                || lowerClass.contains("sandworm") || lowerId.contains("sandworm")
-                || lowerClass.contains("kraken") || lowerId.contains("kraken")
-                || lowerClass.contains("yeti") || lowerId.contains("yeti")
-                || lowerClass.contains("underworld_knight") || lowerId.contains("underworld_knight")) {
+        if (simpleClass.contains("chaosguardian") || simpleClass.contains("draconicguardian") || simpleClass.contains("draconic_guardian")
+                || (lowerId.contains("draconicevolution") && (idPath.contains("guardian") || simpleClass.contains("guardian")))
+                || simpleClass.contains("boss") || simpleClass.contains("dragon") || idPath.contains("dragon")
+                || simpleClass.contains("ignis") || idPath.contains("ignis")
+                || simpleClass.contains("harbinger") || idPath.contains("harbinger")
+                || simpleClass.contains("leviathan") || idPath.contains("leviathan")
+                || simpleClass.contains("netherite_monstrosity") || idPath.contains("netherite_monstrosity")
+                || simpleClass.contains("maledictus") || idPath.contains("maledictus")
+                || simpleClass.contains("scyll") || idPath.contains("scyll")
+                || simpleClass.contains("ancient_remnant") || idPath.contains("ancient_remnant")
+                || simpleClass.contains("ender_guardian") || idPath.contains("ender_guardian")
+                || simpleClass.contains("ender_golem") || idPath.contains("ender_golem")
+                || simpleClass.contains("ignited_revenant") || idPath.contains("ignited_revenant")
+                || simpleClass.contains("amethyst_crab") || idPath.contains("amethyst_crab")
+                || simpleClass.contains("kobolediator") || idPath.contains("kobolediator")
+                || simpleClass.contains("lich") || idPath.contains("lich")
+                || simpleClass.contains("obsidilith") || idPath.contains("obsidilith")
+                || simpleClass.contains("gauntlet") || idPath.contains("gauntlet")
+                || simpleClass.contains("void_blossom") || idPath.contains("void_blossom")
+                || simpleClass.contains("hydra") || idPath.contains("hydra")
+                || simpleClass.contains("naga") || idPath.contains("naga")
+                || simpleClass.contains("ur_ghast") || idPath.contains("ur_ghast")
+                || simpleClass.contains("snow_queen") || idPath.contains("snow_queen")
+                || simpleClass.contains("wroughtnaut") || idPath.contains("wroughtnaut")
+                || simpleClass.contains("frostmaw") || idPath.contains("frostmaw")
+                || simpleClass.contains("umvuthi") || idPath.contains("umvuthi")
+                || (lowerId.startsWith("bosses_of_mass_destruction:") && !idPath.contains("projectile"))
+                || simpleClass.contains("titan") || idPath.contains("titan")
+                || simpleClass.contains("overlord") || idPath.contains("overlord")
+                || simpleClass.contains("champion") || idPath.contains("champion")
+                || simpleClass.contains("colossus") || idPath.contains("colossus")
+                || simpleClass.contains("tyrant") || idPath.contains("tyrant")
+                || simpleClass.contains("behemoth") || idPath.contains("behemoth")
+                || simpleClass.contains("sandworm") || idPath.contains("sandworm")
+                || simpleClass.contains("kraken") || idPath.contains("kraken")
+                || simpleClass.contains("yeti") || idPath.contains("yeti")
+                || simpleClass.contains("underworld_knight") || idPath.contains("underworld_knight")) {
             return true;
         }
 
         for (String kw : DEFAULT_BOSS_KEYWORDS) {
-            if (lowerClass.contains(kw) || lowerId.contains(kw)) {
+            if (simpleClass.contains(kw) || idPath.contains(kw)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Checks if a boss entity matches the specific theme and/or mod of a structure,
+     * preventing underground or neighboring bosses from unrelated mods (e.g. Ferrous Wroughtnaut)
+     * from erroneously holding or activating an unrelated structure (e.g. Sirok Sandworm Nest).
+     */
+    public static boolean isBossMatchingStructure(LivingEntity entity, String structId) {
+        if (entity == null || structId == null || structId.isBlank()) {
+            return true;
+        }
+        net.minecraft.resources.ResourceLocation entityKey = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        String entityPath = entityKey != null ? entityKey.getPath().toLowerCase(Locale.ROOT) : "";
+        String entityNs = entityKey != null ? entityKey.getNamespace().toLowerCase(Locale.ROOT) : "";
+        String simpleClass = entity.getClass().getSimpleName().toLowerCase(Locale.ROOT);
+
+        String lowerStruct = structId.toLowerCase(Locale.ROOT);
+        int colon = lowerStruct.indexOf(':');
+        String structNs = colon >= 0 ? lowerStruct.substring(0, colon) : "minecraft";
+        String structPath = colon >= 0 ? lowerStruct.substring(colon + 1) : lowerStruct;
+
+        // Themed keyword pairings
+        if (structPath.contains("sandworm")) {
+            return entityPath.contains("sandworm") || simpleClass.contains("sandworm");
+        }
+        if (structPath.contains("dragon")) {
+            return entityPath.contains("dragon") || simpleClass.contains("dragon");
+        }
+        if (structPath.contains("underworld") || structPath.contains("knight_stronghold")) {
+            return entityPath.contains("knight") || simpleClass.contains("knight") || entityPath.contains("underworld");
+        }
+        if (structPath.contains("yeti")) {
+            return entityPath.contains("yeti") || simpleClass.contains("yeti");
+        }
+        if (structPath.contains("kraken")) {
+            return entityPath.contains("kraken") || simpleClass.contains("kraken");
+        }
+        if (structPath.contains("hydra")) {
+            return entityPath.contains("hydra") || simpleClass.contains("hydra");
+        }
+        if (structPath.contains("naga")) {
+            return entityPath.contains("naga") || simpleClass.contains("naga");
+        }
+        if (structPath.contains("lich")) {
+            return entityPath.contains("lich") || simpleClass.contains("lich");
+        }
+        if (structPath.contains("minoshroom")) {
+            return entityPath.contains("minoshroom") || simpleClass.contains("minoshroom");
+        }
+        if (structPath.contains("dark_tower")) {
+            return entityPath.contains("ghast") || simpleClass.contains("ghast");
+        }
+        if (structPath.contains("aurora_palace")) {
+            return entityPath.contains("snow_queen") || simpleClass.contains("snow_queen");
+        }
+        if (structPath.contains("wrought")) {
+            return entityPath.contains("wroughtnaut") || simpleClass.contains("wroughtnaut");
+        }
+        if (structPath.contains("frostmaw")) {
+            return entityPath.contains("frostmaw") || simpleClass.contains("frostmaw");
+        }
+        if (structPath.contains("umvuthana")) {
+            return entityPath.contains("umvuthi") || simpleClass.contains("umvuthi");
+        }
+        if (structPath.contains("burning_arena")) {
+            return entityPath.contains("ignis") || simpleClass.contains("ignis");
+        }
+        if (structPath.contains("ancient_factory")) {
+            return entityPath.contains("harbinger") || simpleClass.contains("harbinger");
+        }
+        if (structPath.contains("sunken_city")) {
+            return entityPath.contains("leviathan") || simpleClass.contains("leviathan");
+        }
+        if (structPath.contains("soul_black_smith")) {
+            return entityPath.contains("monstrosity") || simpleClass.contains("monstrosity");
+        }
+        if (structPath.contains("cursed_pyramid") || structPath.contains("frosted_prison")) {
+            return entityPath.contains("maledictus") || simpleClass.contains("maledictus");
+        }
+        if (structPath.contains("acropolis")) {
+            return entityPath.contains("remnant") || simpleClass.contains("remnant");
+        }
+        if (structPath.contains("ruined_citadel")) {
+            return entityPath.contains("ender_guardian") || entityPath.contains("ender_golem")
+                    || simpleClass.contains("ender_guardian") || simpleClass.contains("ender_golem");
+        }
+        if (structPath.contains("kobolediator")) {
+            return entityPath.contains("kobolediator") || simpleClass.contains("kobolediator");
+        }
+        if (structPath.contains("obsidilith")) {
+            return entityPath.contains("obsidilith") || simpleClass.contains("obsidilith");
+        }
+        if (structPath.contains("gauntlet")) {
+            return entityPath.contains("gauntlet") || simpleClass.contains("gauntlet");
+        }
+        if (structPath.contains("void_blossom")) {
+            return entityPath.contains("void_blossom") || simpleClass.contains("void_blossom");
+        }
+        if (structPath.contains("monument")) {
+            return entityPath.contains("elder_guardian") || simpleClass.contains("elderguardian");
+        }
+        if (structPath.contains("ancient_city")) {
+            return entityPath.contains("warden") || simpleClass.contains("warden");
+        }
+        if (structPath.contains("end_main_island") || structPath.equals("main_end_island")) {
+            return entityPath.contains("ender_dragon") || simpleClass.contains("enderdragon");
+        }
+        if (structPath.contains("chaos_island")) {
+            return entityPath.contains("guardian") || simpleClass.contains("guardian");
+        }
+
+        // Mod isolation: Bosses from completely different mod namespaces cannot claim each other's structures
+        if (!structNs.equals("minecraft") && !entityNs.equals("minecraft")) {
+            if (!structNs.equals(entityNs)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

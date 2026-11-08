@@ -379,6 +379,21 @@ public final class ArenaDetector {
                     targetRadiusZ = (targetShape == ArenaShape.RECTANGLE && profile.customChunkRadiusZ() > 0)
                             ? Math.clamp(profile.customChunkRadiusZ(), 2, 32)
                             : finalRadius;
+                } else if (profile != null) {
+                    int maxDistX = Math.max(16, currentLock.enterRadiusBlocks() - profile.horizontalEnterPaddingBlocks());
+                    int maxDistZ = Math.max(16, currentLock.enterRadiusBlocksZ() - profile.horizontalEnterPaddingBlocks());
+                    if (targetShape == ArenaShape.RECTANGLE) {
+                        finalRadius = Math.clamp((int) Math.ceil(maxDistX / 16.0), minRadius, 24);
+                        targetRadiusZ = Math.clamp((int) Math.ceil(maxDistZ / 16.0), minRadius, 24);
+                    } else if (targetShape == ArenaShape.DIAMOND) {
+                        int r = Math.clamp((int) Math.ceil(Math.max(maxDistX, maxDistZ) / 16.0) + 1, minRadius, 24);
+                        finalRadius = r;
+                        targetRadiusZ = r;
+                    } else {
+                        int r = Math.clamp((int) Math.ceil(Math.max(maxDistX, maxDistZ) / 16.0), minRadius, 24);
+                        finalRadius = r;
+                        targetRadiusZ = r;
+                    }
                 } else {
                     finalRadius = Math.max(minRadius, currentLock.chunkRadius());
                     targetRadiusZ = Math.max(minRadius, currentLock.chunkRadiusZ());
@@ -391,8 +406,15 @@ public final class ArenaDetector {
                     } catch (Exception ignored) {}
                 }
                 int vExit = profile != null ? profile.verticalExitBufferBlocks() : 10;
+                int targetExitX = currentLock.enterRadiusBlocks() + hExit;
+                int targetExitZ = currentLock.enterRadiusBlocksZ() + hExit;
 
-                if (currentLock.chunkRadius() != finalRadius || currentLock.chunkRadiusZ() != targetRadiusZ || currentLock.shape() != targetShape) {
+                if (currentLock.chunkRadius() != finalRadius
+                        || currentLock.chunkRadiusZ() != targetRadiusZ
+                        || currentLock.shape() != targetShape
+                        || currentLock.exitRadiusBlocks() != targetExitX
+                        || currentLock.exitRadiusBlocksZ() != targetExitZ
+                        || currentLock.verticalExitBufferBlocks() != vExit) {
                     return new ArenaZone(
                             currentLock.id(),
                             currentLock.displayName(),
@@ -404,8 +426,8 @@ public final class ArenaDetector {
                             targetShape,
                             currentLock.enterRadiusBlocks(),
                             currentLock.enterRadiusBlocksZ(),
-                            currentLock.enterRadiusBlocks() + hExit,
-                            currentLock.enterRadiusBlocksZ() + hExit,
+                            targetExitX,
+                            targetExitZ,
                             currentLock.minBlockY(),
                             currentLock.maxBlockY(),
                             vExit,
@@ -643,10 +665,11 @@ public final class ArenaDetector {
     }
 
     public static boolean hasActiveBossInBoxWithGrace(ServerPlayer player, ServerLevel level, String zoneKey, AABB searchBox) {
+        String structId = extractStructureIdFromZoneKey(zoneKey);
         List<LivingEntity> nearbyBosses = level.getEntitiesOfClass(
                 LivingEntity.class,
                 searchBox,
-                ArenaDetector::isBossEntity
+                boss -> isBossEntity(boss) && ArenaActivationMode.isBossMatchingStructure(boss, structId)
         );
         long now = System.currentTimeMillis();
         if (!nearbyBosses.isEmpty()) {
@@ -681,8 +704,15 @@ public final class ArenaDetector {
     public static boolean hasActiveBossInStructureWithGrace(
             ServerPlayer player, ServerLevel level, String zoneKey, AABB structureBox, double playerSearchRadius
     ) {
-        AABB playerSearchBox = player.getBoundingBox().inflate(playerSearchRadius);
-        AABB searchBox = structureBox != null ? structureBox.minmax(playerSearchBox) : playerSearchBox;
+        AABB searchBox;
+        if (structureBox != null) {
+            searchBox = structureBox;
+        } else {
+            searchBox = player != null ? player.getBoundingBox().inflate(playerSearchRadius) : null;
+        }
+        if (searchBox == null) {
+            return false;
+        }
         return hasActiveBossInBoxWithGrace(player, level, zoneKey, searchBox);
     }
 
@@ -694,16 +724,30 @@ public final class ArenaDetector {
         return hasActiveBossNearWithGrace(player, level, null, radiusBlocks);
     }
 
+    public static String extractStructureIdFromZoneKey(String zoneKey) {
+        if (zoneKey == null) return null;
+        if (zoneKey.startsWith("boss_struct:")) {
+            int firstColon = zoneKey.indexOf(':');
+            int lastColon = zoneKey.lastIndexOf(':');
+            if (lastColon > firstColon) {
+                return zoneKey.substring(firstColon + 1, lastColon);
+            }
+        }
+        if (zoneKey.startsWith("chaos_island")) {
+            return "draconicevolution:chaos_island";
+        }
+        if (zoneKey.equals("end_main_island")) {
+            return "minecraft:end_main_island";
+        }
+        return zoneKey;
+    }
+
     public static String extractStructureIdFromZone(ArenaZone zone) {
         if (zone == null) return null;
         String id = zone.id();
-        if (id.startsWith("boss_struct:")) {
-            // Format: "boss_struct:<structure_id>:<cx>_<cz>"
-            int firstColon = id.indexOf(':');
-            int lastColon = id.lastIndexOf(':');
-            if (lastColon > firstColon) {
-                return id.substring(firstColon + 1, lastColon);
-            }
+        String parsed = extractStructureIdFromZoneKey(id);
+        if (parsed != null && !parsed.equals(id)) {
+            return parsed;
         }
         if (id.startsWith("chaos_island")) {
             return "draconicevolution:chaos_island";
@@ -961,7 +1005,17 @@ public final class ArenaDetector {
     }
 
     public static boolean isBossEntity(LivingEntity entity) {
-        return entity != null && entity.isAlive() && isBossEntityType(entity);
+        if (entity == null || !entity.isAlive() || entity.isDeadOrDying() || entity.getHealth() <= 0.0F) {
+            return false;
+        }
+        try {
+            java.lang.reflect.Method m = entity.getClass().getMethod("isDying");
+            if ((Boolean) m.invoke(entity)) {
+                return false;
+            }
+        } catch (NoSuchMethodException ignored) {
+        } catch (Exception ignored) {}
+        return isBossEntityType(entity);
     }
 
     public static void onEntityDeath(LivingEntity entity) {

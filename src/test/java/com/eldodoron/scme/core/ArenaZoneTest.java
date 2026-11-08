@@ -1202,7 +1202,7 @@ class ArenaZoneTest {
     void testBossesRiseBuiltInStructureProfiles() {
         String[][] structures = {
                 {"sandworm_nest", "Sirok Sandworm Nest", "SQUARE", "2", "10", "0", "8", "10"},
-                {"dragon_tower", "Ashlord Dragon Tower", "SQUARE", "0", "10", "0", "8", "20"},
+                {"dragon_tower", "Ashlord Dragon Tower", "CIRCLE", "0", "10", "0", "8", "20"},
                 {"underworld_arena", "Helvar Underworld Arena", "RECTANGLE", "2", "10", "0", "8", "12"},
                 {"yeti_hideout", "Skor Yeti Hideout", "SQUARE", "2", "10", "0", "8", "12"},
                 {"kraken_ship", "Nerakyss Kraken Ship", "RECTANGLE", "2", "10", "0", "8", "16"}
@@ -1236,6 +1236,12 @@ class ArenaZoneTest {
             StructureArenaProfiles.Profile builtIn = StructureArenaProfiles.getBuiltInProfile(fullId);
             assertNotNull(builtIn, "BuiltIn default must not be null for " + fullId);
             assertEquals(profile, builtIn, "Profile must match built-in default for " + fullId);
+
+            // Verify default activation mode is BOSS_ONLY
+            assertEquals(ArenaActivationMode.Mode.BOSS_ONLY, ArenaActivationMode.getDefaultAreaMode(fullId),
+                    "Default mode must be BOSS_ONLY for " + fullId);
+            assertEquals(ArenaActivationMode.Mode.BOSS_ONLY, ArenaActivationMode.getDefaultAreaMode(path),
+                    "Default mode must resolve via alias for " + path);
         }
     }
 
@@ -1252,6 +1258,26 @@ class ArenaZoneTest {
             assertTrue(ArenaActivationMode.isBossEntity(fullId, "com.mod." + path),
                     "Must be recognized as boss entity: " + fullId);
         }
+
+        // Test non-boss summons, minions, and parts do NOT match as boss entities
+        assertFalse(ArenaActivationMode.isBossEntity("block_factorys_bosses:pirate_captain",
+                "net.unusual.block_factorys_bosses.entity.boss.kraken.summons.PirateCaptainEntity"));
+        assertFalse(ArenaActivationMode.isBossEntity("block_factorys_bosses:pirate_rook",
+                "net.unusual.block_factorys_bosses.entity.boss.kraken.summons.PirateRookEntity"));
+        assertFalse(ArenaActivationMode.isBossEntity("block_factorys_bosses:crossbow_pirate",
+                "net.unusual.block_factorys_bosses.entity.boss.kraken.summons.CrossbowPirateEntity"));
+        assertFalse(ArenaActivationMode.isBossEntity("block_factorys_bosses:kraken_tentacle",
+                "net.unusual.block_factorys_bosses.entity.boss.kraken.KrakenTentacleEntity"));
+        assertFalse(ArenaActivationMode.isBossEntity("block_factorys_bosses:kraken_cannon",
+                "net.unusual.block_factorys_bosses.entity.decoration.CannonEntity"));
+        assertFalse(ArenaActivationMode.isBossEntity("block_factorys_bosses:flaming_skeleton_guard_fireball",
+                "net.unusual.block_factorys_bosses.entity.boss.dragon.guardians.FlamingSkeletonGuardFireballEntity"));
+        assertFalse(ArenaActivationMode.isBossEntity("block_factorys_bosses:frozen_skeleton",
+                "net.unusual.block_factorys_bosses.entity.boss.yeti.FrozenSkeletonEntity"));
+
+        // Test actual Kraken entity matches
+        assertTrue(ArenaActivationMode.isBossEntity("block_factorys_bosses:kraken",
+                "net.unusual.block_factorys_bosses.entity.boss.kraken.KrakenEntity"));
 
         // Test keywords
         assertTrue(ArenaActivationMode.DEFAULT_BOSS_KEYWORDS.contains("sandworm"));
@@ -1831,13 +1857,13 @@ class ArenaZoneTest {
         assertNotNull(desertAlias, "Alias 'desert_temple' must resolve to Desert Temple profile");
         assertEquals(3, desertAlias.customChunkRadiusX());
 
-        // 5. Hydra Lair R=6 calibration and bounds
+        // 5. Hydra Lair Auto-Fit and 3-chunk leave buffer calibration
         StructureArenaProfiles.Profile hydra = StructureArenaProfiles.getProfile("twilightforest:hydra_lair");
         assertNotNull(hydra, "twilightforest:hydra_lair must have a registered built-in profile");
-        assertEquals(6, hydra.customChunkRadiusX(), "Hydra Lair default chunk radius X must be calibrated to R=6");
-        assertEquals(6, hydra.customChunkRadiusZ(), "Hydra Lair default chunk radius Z must be calibrated to R=6");
+        assertEquals(0, hydra.customChunkRadiusX(), "Hydra Lair default chunk radius X must be Auto-Fit (0)");
+        assertEquals(0, hydra.customChunkRadiusZ(), "Hydra Lair default chunk radius Z must be Auto-Fit (0)");
         assertEquals(4, hydra.horizontalEnterPaddingBlocks(), "Hydra Lair horizontal enter padding must be 4");
-        assertEquals(16, hydra.horizontalExitBufferBlocks(), "Hydra Lair horizontal exit buffer must be 16");
+        assertEquals(48, hydra.horizontalExitBufferBlocks(), "Hydra Lair horizontal exit buffer must be 48 (3 chunks)");
         assertEquals(16, hydra.extraSkyHeadroomBlocks(), "Hydra Lair extra sky headroom must be 16");
         assertEquals(ArenaBorderStyle.HYBRID, hydra.borderStyle(), "Hydra Lair border style must be HYBRID");
 

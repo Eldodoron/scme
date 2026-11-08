@@ -121,6 +121,7 @@ public final class ClothConfigIntegration {
         final int defaultBorderColor;
         final float defaultBorderAlpha;
         final StructureArenaProfiles.Profile baseProfile;
+        final StructureModeChoice defaultModeChoice;
         final StructureModeChoice initialModeChoice;
 
         StructureModeChoice modeChoice;
@@ -152,6 +153,16 @@ public final class ClothConfigIntegration {
             this.defaultBorderColor = builtIn != null ? builtIn.borderColor() : 0;
             this.defaultBorderAlpha = builtIn != null ? builtIn.borderAlpha() : 0.80f;
 
+            ArenaActivationMode.Mode defaultAreaMode = ArenaActivationMode.getDefaultAreaMode(structureId);
+            if (defaultAreaMode == null) {
+                this.defaultModeChoice = StructureModeChoice.FOLLOW_GLOBAL;
+            } else {
+                this.defaultModeChoice = switch (defaultAreaMode) {
+                    case ALWAYS_ON_ENTER -> StructureModeChoice.ALWAYS_ON_ENTER;
+                    case BOSS_ONLY -> StructureModeChoice.BOSS_ONLY;
+                    case DISABLED -> StructureModeChoice.DISABLED;
+                };
+            }
             this.initialModeChoice = StructureModeChoice.fromExplicitOrDefault(structureId);
             this.modeChoice = this.initialModeChoice;
             this.shape = this.baseProfile.preferredShape();
@@ -837,6 +848,7 @@ public final class ClothConfigIntegration {
         addStructureToGroup(tfGroup, eb, structureTunings, "twilightforest:dark_tower", "Ur-Ghast Dark Tower", ArenaShape.SQUARE);
         addStructureToGroup(tfGroup, eb, structureTunings, "twilightforest:yeti_cave", "Alpha Yeti Cave", ArenaShape.SQUARE);
         addStructureToGroup(tfGroup, eb, structureTunings, "twilightforest:aurora_palace", "Snow Queen Aurora Palace", ArenaShape.RECTANGLE);
+        addStructureToGroup(tfGroup, eb, structureTunings, "twilightforest:hollow_tree", "Hollow Tree", ArenaShape.CIRCLE);
         advancedTab.addEntry(tfGroup.build());
 
         // Mowzie's Mobs, Alex's Caves & Blue Skies
@@ -860,7 +872,7 @@ public final class ClothConfigIntegration {
                 .setExpanded(false)
                 .setTooltip(Component.literal("Calibrated 3D footprints, shapes, and boss mob triggers for Bosses' Rise (block_factorys_bosses)."));
         addStructureToGroup(bossesRiseGroup, eb, structureTunings, "block_factorys_bosses:sandworm_nest", "Sirok Sandworm Nest", ArenaShape.SQUARE);
-        addStructureToGroup(bossesRiseGroup, eb, structureTunings, "block_factorys_bosses:dragon_tower", "Ashlord Dragon Tower", ArenaShape.SQUARE);
+        addStructureToGroup(bossesRiseGroup, eb, structureTunings, "block_factorys_bosses:dragon_tower", "Ashlord Dragon Tower", ArenaShape.CIRCLE);
         addStructureToGroup(bossesRiseGroup, eb, structureTunings, "block_factorys_bosses:underworld_arena", "Helvar Underworld Arena", ArenaShape.RECTANGLE);
         addStructureToGroup(bossesRiseGroup, eb, structureTunings, "block_factorys_bosses:yeti_hideout", "Skor Yeti Hideout", ArenaShape.SQUARE);
         addStructureToGroup(bossesRiseGroup, eb, structureTunings, "block_factorys_bosses:kraken_ship", "Nerakyss Kraken Ship", ArenaShape.RECTANGLE);
@@ -1295,7 +1307,7 @@ public final class ClothConfigIntegration {
                         Component.literal("Activation Mode"),
                         StructureModeChoice.class,
                         tuning.modeChoice)
-                .setDefaultValue(StructureModeChoice.FOLLOW_GLOBAL)
+                .setDefaultValue(tuning.defaultModeChoice)
                 .setEnumNameProvider(e -> Component.literal(((StructureModeChoice) e).label()))
                 .setTooltip(
                         Component.literal("Follow Global Mode (Default): Uses the Global Activation Mode on the General tab."),
