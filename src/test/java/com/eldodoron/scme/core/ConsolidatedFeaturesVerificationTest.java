@@ -263,9 +263,10 @@ public class ConsolidatedFeaturesVerificationTest {
     @Test
     @DisplayName("Verify Vertical Scale Calibrations and Live Vertical Refresh Across All Structure Categories")
     void testVerticalScaleCalibrationsAndLiveRefresh() {
-        // 1. Verify Yeti Hideout vertical calibration (solves Y=72.49 mountain slope premature exit)
+        // 1. Verify Yeti Hideout vertical calibration (solves Y=72.49 mountain slope premature exit) and 8-chunk (128 block) leave distance
         StructureArenaProfiles.Profile yeti = StructureArenaProfiles.getProfile("block_factorys_bosses:yeti_hideout");
         assertNotNull(yeti);
+        assertEquals(128, yeti.horizontalExitBufferBlocks(), "Yeti Hideout leave distance must default to 8 chunks (128 blocks)");
         assertEquals(8, yeti.verticalEnterPaddingBlocks());
         assertEquals(28, yeti.verticalExitBufferBlocks());
         assertEquals(32, yeti.extraSkyHeadroomBlocks());
@@ -295,6 +296,9 @@ public class ConsolidatedFeaturesVerificationTest {
 
         StructureArenaProfiles.Profile frostmaw = StructureArenaProfiles.getProfile("mowziesmobs:frostmaw_spawn");
         assertNotNull(frostmaw);
+        assertEquals(ArenaShape.CIRCLE, frostmaw.preferredShape());
+        assertEquals(5, frostmaw.customChunkRadiusX(), "Frostmaw Lair must default to 5 chunks radius");
+        assertEquals(5, frostmaw.customChunkRadiusZ());
         assertEquals(8, frostmaw.verticalEnterPaddingBlocks());
         assertEquals(28, frostmaw.verticalExitBufferBlocks());
         assertEquals(32, frostmaw.extraSkyHeadroomBlocks());

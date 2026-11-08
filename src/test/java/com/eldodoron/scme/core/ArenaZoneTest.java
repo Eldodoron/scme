@@ -1204,7 +1204,7 @@ class ArenaZoneTest {
                 {"sandworm_nest", "Sirok Sandworm Nest", "SQUARE", "2", "10", "8", "24", "28"},
                 {"dragon_tower", "Ashlord Dragon Tower", "CIRCLE", "0", "10", "4", "24", "48"},
                 {"underworld_arena", "Helvar Underworld Arena", "RECTANGLE", "2", "10", "0", "16", "16"},
-                {"yeti_hideout", "Skor Yeti Hideout", "SQUARE", "2", "10", "8", "28", "32"},
+                {"yeti_hideout", "Skor Yeti Hideout", "SQUARE", "2", "128", "8", "28", "32"},
                 {"kraken_ship", "Nerakyss Kraken Ship", "RECTANGLE", "2", "10", "12", "24", "28"}
         };
 

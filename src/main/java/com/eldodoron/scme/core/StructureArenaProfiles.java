@@ -109,7 +109,7 @@ public final class StructureArenaProfiles {
 
         // Mowzie's Mobs, Alex's Caves & Blue Skies
         registerBuiltIn(new Profile("mowziesmobs:wrought_chamber", "Ferrous Wroughtnaut Chamber", ArenaShape.SQUARE, 0, 8, 0, 6, 0, 0, 0, ArenaBorderStyle.WORLD_BORDER, 0xB0BEC5, 0.75f));
-        registerBuiltIn(new Profile("mowziesmobs:frostmaw_spawn", "Frostmaw Lair", ArenaShape.CIRCLE, 2, 10, 8, 28, 32, 0, 0, ArenaBorderStyle.PILLARS, 0x00E5FF, 0.80f));
+        registerBuiltIn(new Profile("mowziesmobs:frostmaw_spawn", "Frostmaw Lair", ArenaShape.CIRCLE, 2, 16, 8, 28, 32, 5, 5, ArenaBorderStyle.PILLARS, 0x00E5FF, 0.80f));
         registerBuiltIn(new Profile("mowziesmobs:umvuthana_grove", "Umvuthi Sunbird Grove", ArenaShape.SQUARE, 2, 10, 6, 20, 24, 0, 0, ArenaBorderStyle.PLAIN_COLORED_BARRIER, 0xFFD600, 0.75f));
         registerBuiltIn(new Profile("mowziesmobs:monastery", "Tongbi Sculptor Monastery", ArenaShape.RECTANGLE, 2, 10, 8, 24, 36, 0, 0, ArenaBorderStyle.WORLD_BORDER, 0xFF9800, 0.75f));
         registerBuiltIn(new Profile("alexscaves:volcano", "Luxtructosaurus Volcano", ArenaShape.CIRCLE, 2, 12, 0, 10, 16, 0, 0, ArenaBorderStyle.HYBRID, 0xFF3D00, 0.85f));
@@ -147,7 +147,7 @@ public final class StructureArenaProfiles {
         registerBuiltIn(new Profile("block_factorys_bosses:sandworm_nest", "Sirok Sandworm Nest", ArenaShape.SQUARE, 2, 10, 8, 24, 28, 0, 0, ArenaBorderStyle.PLAIN_COLORED_BARRIER, 0xFFB74D, 0.75f));
         registerBuiltIn(new Profile("block_factorys_bosses:dragon_tower", "Ashlord Dragon Tower", ArenaShape.CIRCLE, 0, 10, 4, 24, 48, 0, 0, ArenaBorderStyle.PILLARS, 0xFF3D00, 0.85f));
         registerBuiltIn(new Profile("block_factorys_bosses:underworld_arena", "Helvar Underworld Arena", ArenaShape.RECTANGLE, 2, 10, 0, 16, 16, 0, 0, ArenaBorderStyle.HYBRID, 0x00E5FF, 0.80f));
-        registerBuiltIn(new Profile("block_factorys_bosses:yeti_hideout", "Skor Yeti Hideout", ArenaShape.SQUARE, 2, 10, 8, 28, 32, 0, 0, ArenaBorderStyle.HEX_SHIELD, 0x84FFFF, 0.80f));
+        registerBuiltIn(new Profile("block_factorys_bosses:yeti_hideout", "Skor Yeti Hideout", ArenaShape.SQUARE, 2, 128, 8, 28, 32, 0, 0, ArenaBorderStyle.HEX_SHIELD, 0x84FFFF, 0.80f));
         registerBuiltIn(new Profile("block_factorys_bosses:kraken_ship", "Nerakyss Kraken Ship", ArenaShape.RECTANGLE, 2, 10, 12, 24, 28, 0, 0, ArenaBorderStyle.WORLD_BORDER, 0x0091EA, 0.80f));
 
         // Vanilla Structures
@@ -793,6 +793,10 @@ public final class StructureArenaProfiles {
             chunkRadiusZ = shape == ArenaShape.RECTANGLE && profile.customChunkRadiusZ() > 0
                     ? Math.clamp(profile.customChunkRadiusZ(), 2, 32)
                     : chunkRadiusX;
+            enterX = Math.max(enterX, chunkRadiusX * 16 - 8);
+            enterZ = shape == ArenaShape.RECTANGLE
+                    ? Math.max(enterZ, chunkRadiusZ * 16 - 8)
+                    : enterX;
         }
 
         int exitX = enterX + profile.horizontalExitBufferBlocks();

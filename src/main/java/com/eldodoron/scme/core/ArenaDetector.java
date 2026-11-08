@@ -446,12 +446,42 @@ public final class ArenaDetector {
                         vExit = Math.clamp(ScmeConfig.BOSS_STRUCTURE_VERTICAL_EXIT_BUFFER.get(), 4, 64);
                     } catch (Exception ignored) {}
                 }
-                int targetExitX = currentLock.enterRadiusBlocks() + hExit;
-                int targetExitZ = currentLock.enterRadiusBlocksZ() + hExit;
+                int targetEnterX = currentLock.enterRadiusBlocks();
+                int targetEnterZ = currentLock.enterRadiusBlocksZ();
+                BoundingBox cachedBox = ACTIVE_STRUCTURE_BOXES.get(currentLock.id());
+                if (cachedBox != null && profile != null) {
+                    int centerBlockX = SectionPos.sectionToBlockCoord(currentLock.centerChunkX(), 8);
+                    int centerBlockZ = SectionPos.sectionToBlockCoord(currentLock.centerChunkZ(), 8);
+                    int maxDistX = Math.max(Math.abs(cachedBox.minX() - centerBlockX), Math.abs(cachedBox.maxX() - centerBlockX));
+                    int maxDistZ = Math.max(Math.abs(cachedBox.minZ() - centerBlockZ), Math.abs(cachedBox.maxZ() - centerBlockZ));
+                    int maxDist = Math.max(maxDistX, maxDistZ);
+                    if (targetShape == ArenaShape.RECTANGLE) {
+                        targetEnterX = Math.max(16, maxDistX + profile.horizontalEnterPaddingBlocks());
+                        targetEnterZ = Math.max(16, maxDistZ + profile.horizontalEnterPaddingBlocks());
+                    } else if (targetShape == ArenaShape.DIAMOND) {
+                        targetEnterX = Math.max(20, maxDistX + maxDistZ / 2 + profile.horizontalEnterPaddingBlocks());
+                        targetEnterZ = targetEnterX;
+                    } else {
+                        targetEnterX = Math.max(16, maxDist + profile.horizontalEnterPaddingBlocks());
+                        targetEnterZ = targetEnterX;
+                    }
+                    if (profile.customChunkRadiusX() > 0) {
+                        targetEnterX = Math.max(targetEnterX, finalRadius * 16 - 8);
+                        targetEnterZ = targetShape == ArenaShape.RECTANGLE
+                                ? Math.max(targetEnterZ, targetRadiusZ * 16 - 8)
+                                : targetEnterX;
+                    }
+                } else if (profile != null && profile.customChunkRadiusX() > 0) {
+                    targetEnterX = Math.max(targetEnterX, finalRadius * 16 - 8);
+                    targetEnterZ = targetShape == ArenaShape.RECTANGLE
+                            ? Math.max(targetEnterZ, targetRadiusZ * 16 - 8)
+                            : targetEnterX;
+                }
+                int targetExitX = targetEnterX + hExit;
+                int targetExitZ = targetEnterZ + hExit;
 
                 int targetMinY = currentLock.minBlockY();
                 int targetMaxY = currentLock.maxBlockY();
-                BoundingBox cachedBox = ACTIVE_STRUCTURE_BOXES.get(currentLock.id());
                 if (cachedBox != null) {
                     if (profile != null) {
                         targetMinY = cachedBox.minY() - profile.verticalEnterPaddingBlocks();
@@ -472,6 +502,8 @@ public final class ArenaDetector {
                 if (currentLock.chunkRadius() != finalRadius
                         || currentLock.chunkRadiusZ() != targetRadiusZ
                         || currentLock.shape() != targetShape
+                        || currentLock.enterRadiusBlocks() != targetEnterX
+                        || currentLock.enterRadiusBlocksZ() != targetEnterZ
                         || currentLock.exitRadiusBlocks() != targetExitX
                         || currentLock.exitRadiusBlocksZ() != targetExitZ
                         || currentLock.minBlockY() != targetMinY
@@ -486,8 +518,8 @@ public final class ArenaDetector {
                             finalRadius,
                             targetRadiusZ,
                             targetShape,
-                            currentLock.enterRadiusBlocks(),
-                            currentLock.enterRadiusBlocksZ(),
+                            targetEnterX,
+                            targetEnterZ,
                             targetExitX,
                             targetExitZ,
                             targetMinY,
