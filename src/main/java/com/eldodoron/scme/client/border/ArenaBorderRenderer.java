@@ -28,9 +28,13 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  *     ensuring 100% compatibility with Distant Horizons, Iris, and Sodium.</li>
  *     <li><b>Full Vertical Y Coverage:</b> Fully encloses underground dungeons from floor to ceiling, and extends
  *     generously from terrain into the sky in open surface structures without being artificially truncated to a short band.</li>
+ *     <li><b>Seamless Corner Sealing:</b> Perpendicular walls automatically snap to exact corner coordinates
+ *     eliminating gaps, holes, and abrupt pop-in when turning or approaching corners.</li>
+ *     <li><b>Smooth Per-Wall Fading:</b> Walls smoothly fade in as the player nears each edge, completely eliminating
+ *     jarring pop-in when approaching corners.</li>
  *     <li><b>Dynamic Proximity Distance:</b> Scales with 5% of arena diameter (clamped to min 8 blocks, configurable).
  *     Early returns with 0 draw calls and 0 vertices when the player is away from the perimeter.</li>
- *     <li><b>Local Segment Culling:</b> Only generates geometry for the boundary segment near the player (±24 blocks arc/line),
+ *     <li><b>Local Segment Culling:</b> Only generates geometry for the boundary segment near the player (±64 blocks arc/line),
  *     never the full 360° perimeter.</li>
  *     <li><b>Zero GC Allocations:</b> Stack primitives only in the live render loop.</li>
  *     <li><b>depthMask(false):</b> Prevents z-fighting and shaderpack shadow buffer corruption.</li>
@@ -39,7 +43,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 public final class ArenaBorderRenderer {
 
     private static final int PACKED_FULL_BRIGHT = 0xF000F0;
-    private static final double LOCAL_CULL_DISTANCE = 24.0;
+    private static final double LOCAL_CULL_DISTANCE = 64.0;
     private static final double SEGMENT_LENGTH = 2.0;
 
     private ArenaBorderRenderer() {
@@ -102,7 +106,6 @@ public final class ArenaBorderRenderer {
         }
 
         float proximityFactor = (float) Math.clamp(1.0 - (distToEdge / warningDist), 0.0, 1.0);
-        // Smoothstep interpolation for soft fade-in
         float fade = proximityFactor * proximityFactor * (3.0f - 2.0f * proximityFactor);
 
         int baseColor = resolveBorderColor(profile);
@@ -145,7 +148,7 @@ public final class ArenaBorderRenderer {
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
 
-        renderBorderGeometry(poseStack, bufferSource, zone, style, px, py, pz, feetY, cx, cz, rx, rz, minY, maxY, pillarMinY, pillarMaxY, red, green, blue, alpha);
+        renderBorderGeometry(poseStack, bufferSource, zone, style, px, py, pz, feetY, cx, cz, rx, rz, minY, maxY, pillarMinY, pillarMaxY, red, green, blue, alpha, baseAlpha, warningDist);
 
         poseStack.popPose();
     }
@@ -255,7 +258,9 @@ public final class ArenaBorderRenderer {
             double rx, double rz,
             double minY, double maxY,
             double pillarMinY, double pillarMaxY,
-            float r, float g, float b, float a
+            float r, float g, float b, float a,
+            float baseAlpha,
+            double warningDist
     ) {
         PoseStack.Pose entry = poseStack.last();
         float prevFogStart = RenderSystem.getShaderFogStart();
@@ -269,7 +274,7 @@ public final class ArenaBorderRenderer {
                 VertexConsumer consumer = bufferSource.getBuffer(borderRt);
                 double wallMinY = style == ArenaBorderStyle.HYBRID ? Math.min(maxY - 0.2, feetY + 0.5) : minY;
                 float animOffset = (float) ((System.currentTimeMillis() % 6000L) / 6000.0);
-                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, wallMinY, maxY, r, g, b, a, 2.0, 2.0, true, animOffset);
+                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, wallMinY, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, true, animOffset, warningDist);
                 bufferSource.endBatch(borderRt);
             }
 
@@ -277,7 +282,7 @@ public final class ArenaBorderRenderer {
             if (style == ArenaBorderStyle.BARRIER_ICONS) {
                 RenderType barrierRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.BARRIER_ICONS_TEXTURE);
                 VertexConsumer consumer = bufferSource.getBuffer(barrierRt);
-                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, 2.0, 2.0, true, 0.0f);
+                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, true, 0.0f, warningDist);
                 bufferSource.endBatch(barrierRt);
             }
 
@@ -286,7 +291,7 @@ public final class ArenaBorderRenderer {
                 RenderType hexRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.HEX_SHIELD_TEXTURE);
                 VertexConsumer consumer = bufferSource.getBuffer(hexRt);
                 float pulse = 0.88f + 0.12f * (float) Math.sin((System.currentTimeMillis() % 6283) * 0.003);
-                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a * pulse, 3.0, 3.0, true, 0.0f);
+                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a * pulse, baseAlpha, 3.0, 3.0, true, 0.0f, warningDist);
                 bufferSource.endBatch(hexRt);
             }
 
@@ -302,7 +307,7 @@ public final class ArenaBorderRenderer {
                     lineMinY = Math.clamp(lineMinY, zoneMinY, zoneMaxY);
                     lineMaxY = Math.clamp(lineMaxY, zoneMinY, zoneMaxY);
                 }
-                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, lineMinY, lineMaxY, r, g, b, a, 2.0, 1.0, false, 0.0f);
+                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, lineMinY, lineMaxY, r, g, b, a, baseAlpha, 2.0, 1.0, false, 0.0f, warningDist);
                 bufferSource.endBatch(lineRt);
             }
 
@@ -327,14 +332,16 @@ public final class ArenaBorderRenderer {
             double rx, double rz,
             double minY, double maxY,
             float r, float g, float b, float a,
+            float baseAlpha,
             double uTileScale, double vTileScale,
             boolean isWall,
-            float animOffset
+            float animOffset,
+            double warningDist
     ) {
         switch (shape) {
             case CIRCLE -> emitCircleSegmentQuads(consumer, entry, px, pz, cx, cz, rx, minY, maxY, r, g, b, a, uTileScale, vTileScale, isWall, animOffset);
-            case SQUARE, RECTANGLE -> emitRectSegmentQuads(consumer, entry, px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, uTileScale, vTileScale, isWall, animOffset);
-            case DIAMOND -> emitDiamondSegmentQuads(consumer, entry, px, pz, cx, cz, rx, minY, maxY, r, g, b, a, uTileScale, vTileScale, isWall, animOffset);
+            case SQUARE, RECTANGLE -> emitRectSegmentQuads(consumer, entry, px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, baseAlpha, uTileScale, vTileScale, isWall, animOffset, warningDist);
+            case DIAMOND -> emitDiamondSegmentQuads(consumer, entry, px, pz, cx, cz, rx, minY, maxY, r, g, b, a, baseAlpha, uTileScale, vTileScale, isWall, animOffset, warningDist);
         }
     }
 
@@ -350,7 +357,7 @@ public final class ArenaBorderRenderer {
     ) {
         double centerAngle = Math.atan2(pz - cz, px - cx);
         double halfAngle = Math.min(Math.PI, LOCAL_CULL_DISTANCE / radius);
-        int numSegments = Math.max(8, (int) Math.ceil((radius * 2.0 * halfAngle) / SEGMENT_LENGTH));
+        int numSegments = Math.max(16, (int) Math.ceil((radius * 2.0 * halfAngle) / SEGMENT_LENGTH));
         double angleStep = (2.0 * halfAngle) / numSegments;
 
         float fMinY = (float) minY;
@@ -379,50 +386,93 @@ public final class ArenaBorderRenderer {
             double cx, double cz,
             double rx, double rz,
             double minY, double maxY,
-            float r, float g, float b, float a,
+            float r, float g, float b, float globalAlpha,
+            float baseAlpha,
             double uTileScale, double vTileScale,
             boolean isWall,
-            float animOffset
+            float animOffset,
+            double warningDist
     ) {
         float fMinY = (float) minY;
         float fMaxY = (float) maxY;
         float v1 = isWall ? (float) (minY / vTileScale) + animOffset : 0.0f;
         float v2 = isWall ? (float) (maxY / vTileScale) + animOffset : 1.0f;
 
-        // North Wall: Z = cz - rz
-        if (Math.abs(pz - (cz - rz)) <= LOCAL_CULL_DISTANCE + 4.0) {
-            double startX = Math.max(cx - rx, px - LOCAL_CULL_DISTANCE);
-            double endX = Math.min(cx + rx, px + LOCAL_CULL_DISTANCE);
-            if (startX < endX) {
-                emitLinearWall(consumer, entry, startX, cz - rz, endX, cz - rz, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale, animOffset);
-            }
+        double cullDist = Math.max(LOCAL_CULL_DISTANCE, warningDist * 2.0);
+
+        // 1. North Wall: Z = cz - rz, X in [cx - rx, cx + rx]
+        renderRectWall(consumer, entry, px, pz, cx - rx, cx + rx, cz - rz, true,
+                fMinY, fMaxY, v1, v2, r, g, b, globalAlpha, baseAlpha, uTileScale, animOffset, warningDist, cullDist);
+
+        // 2. South Wall: Z = cz + rz, X in [cx - rx, cx + rx]
+        renderRectWall(consumer, entry, px, pz, cx - rx, cx + rx, cz + rz, true,
+                fMinY, fMaxY, v1, v2, r, g, b, globalAlpha, baseAlpha, uTileScale, animOffset, warningDist, cullDist);
+
+        // 3. West Wall: X = cx - rx, Z in [cz - rz, cz + rz]
+        renderRectWall(consumer, entry, px, pz, cz - rz, cz + rz, cx - rx, false,
+                fMinY, fMaxY, v1, v2, r, g, b, globalAlpha, baseAlpha, uTileScale, animOffset, warningDist, cullDist);
+
+        // 4. East Wall: X = cx + rx, Z in [cz - rz, cz + rz]
+        renderRectWall(consumer, entry, px, pz, cz - rz, cz + rz, cx + rx, false,
+                fMinY, fMaxY, v1, v2, r, g, b, globalAlpha, baseAlpha, uTileScale, animOffset, warningDist, cullDist);
+    }
+
+    private static void renderRectWall(
+            VertexConsumer consumer, PoseStack.Pose entry,
+            double px, double pz,
+            double wallMinCoord, double wallMaxCoord, double fixedCoord,
+            boolean isHorizontal, // true: fixed Z, spans X; false: fixed X, spans Z
+            float fMinY, float fMaxY,
+            float v1, float v2,
+            float r, float g, float b, float globalAlpha,
+            float baseAlpha,
+            double uTileScale,
+            float animOffset,
+            double warningDist,
+            double cullDist
+    ) {
+        double playerFixed = isHorizontal ? pz : px;
+        double playerSpan = isHorizontal ? px : pz;
+
+        double perpDist = Math.abs(playerFixed - fixedCoord);
+        if (perpDist > cullDist) {
+            return;
         }
 
-        // South Wall: Z = cz + rz
-        if (Math.abs(pz - (cz + rz)) <= LOCAL_CULL_DISTANCE + 4.0) {
-            double startX = Math.max(cx - rx, px - LOCAL_CULL_DISTANCE);
-            double endX = Math.min(cx + rx, px + LOCAL_CULL_DISTANCE);
-            if (startX < endX) {
-                emitLinearWall(consumer, entry, startX, cz + rz, endX, cz + rz, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale, animOffset);
-            }
+        // Distance to closest point on the finite wall segment
+        double closestSpan = Math.clamp(playerSpan, wallMinCoord, wallMaxCoord);
+        double distToWall = Math.hypot(playerSpan - closestSpan, perpDist);
+        if (distToWall > warningDist) {
+            return;
         }
 
-        // West Wall: X = cx - rx
-        if (Math.abs(px - (cx - rx)) <= LOCAL_CULL_DISTANCE + 4.0) {
-            double startZ = Math.max(cz - rz, pz - LOCAL_CULL_DISTANCE);
-            double endZ = Math.min(cz + rz, pz + LOCAL_CULL_DISTANCE);
-            if (startZ < endZ) {
-                emitLinearWall(consumer, entry, cx - rx, startZ, cx - rx, endZ, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale, animOffset);
-            }
+        // Smooth proximity fade for this individual wall face:
+        // When approaching a corner, the perpendicular wall fades in smoothly from 0.0 to 1.0 without popping!
+        float factor = (float) Math.clamp(1.0 - (distToWall / warningDist), 0.0, 1.0);
+        float wallFade = factor * factor * (3.0f - 2.0f * factor);
+        float wallAlpha = Math.min(globalAlpha, baseAlpha * wallFade);
+        if (wallAlpha < 0.015f) {
+            return;
         }
 
-        // East Wall: X = cx + rx
-        if (Math.abs(px - (cx + rx)) <= LOCAL_CULL_DISTANCE + 4.0) {
-            double startZ = Math.max(cz - rz, pz - LOCAL_CULL_DISTANCE);
-            double endZ = Math.min(cz + rz, pz + LOCAL_CULL_DISTANCE);
-            if (startZ < endZ) {
-                emitLinearWall(consumer, entry, cx + rx, startZ, cx + rx, endZ, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale, animOffset);
-            }
+        // Compute visible span range around player
+        double start = Math.max(wallMinCoord, playerSpan - cullDist);
+        double end = Math.min(wallMaxCoord, playerSpan + cullDist);
+
+        // Snap to corners when within cullDist so corners always seal seamlessly with zero gaps
+        if (playerSpan - wallMinCoord <= cullDist + 16.0) {
+            start = wallMinCoord;
+        }
+        if (wallMaxCoord - playerSpan <= cullDist + 16.0) {
+            end = wallMaxCoord;
+        }
+
+        if (start < end) {
+            double x1 = isHorizontal ? start : fixedCoord;
+            double z1 = isHorizontal ? fixedCoord : start;
+            double x2 = isHorizontal ? end : fixedCoord;
+            double z2 = isHorizontal ? fixedCoord : end;
+            emitLinearWall(consumer, entry, x1, z1, x2, z2, fMinY, fMaxY, v1, v2, r, g, b, wallAlpha, uTileScale, animOffset);
         }
     }
 
@@ -431,10 +481,12 @@ public final class ArenaBorderRenderer {
             double px, double pz,
             double cx, double cz, double radius,
             double minY, double maxY,
-            float r, float g, float b, float a,
+            float r, float g, float b, float globalAlpha,
+            float baseAlpha,
             double uTileScale, double vTileScale,
             boolean isWall,
-            float animOffset
+            float animOffset,
+            double warningDist
     ) {
         float fMinY = (float) minY;
         float fMaxY = (float) maxY;
@@ -447,6 +499,8 @@ public final class ArenaBorderRenderer {
                 {cx, cz + radius},
                 {cx - radius, cz}
         };
+
+        double cullDist = Math.max(LOCAL_CULL_DISTANCE, warningDist * 2.0);
 
         for (int i = 0; i < 4; i++) {
             double[] p1 = diamondCorners[i];
@@ -462,15 +516,25 @@ public final class ArenaBorderRenderer {
             double projZ = p1[1] + Math.clamp(t, 0.0, 1.0) * segDz;
             double distToSeg = Math.hypot(px - projX, pz - projZ);
 
-            if (distToSeg <= LOCAL_CULL_DISTANCE + 4.0) {
-                double tMin = Math.clamp(t - LOCAL_CULL_DISTANCE / segLen, 0.0, 1.0);
-                double tMax = Math.clamp(t + LOCAL_CULL_DISTANCE / segLen, 0.0, 1.0);
+            if (distToSeg <= warningDist) {
+                float factor = (float) Math.clamp(1.0 - (distToSeg / warningDist), 0.0, 1.0);
+                float facetFade = factor * factor * (3.0f - 2.0f * factor);
+                float facetAlpha = Math.min(globalAlpha, baseAlpha * facetFade);
+                if (facetAlpha < 0.015f) continue;
+
+                double tMin = Math.clamp(t - cullDist / segLen, 0.0, 1.0);
+                double tMax = Math.clamp(t + cullDist / segLen, 0.0, 1.0);
+
+                // Corner sealing: snap to segment endpoints so corners connect cleanly
+                if (t * segLen <= cullDist + 16.0) tMin = 0.0;
+                if ((1.0 - t) * segLen <= cullDist + 16.0) tMax = 1.0;
+
                 if (tMax > tMin) {
                     double sx = p1[0] + tMin * segDx;
                     double sz = p1[1] + tMin * segDz;
                     double ex = p1[0] + tMax * segDx;
                     double ez = p1[1] + tMax * segDz;
-                    emitLinearWall(consumer, entry, sx, sz, ex, ez, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale, animOffset);
+                    emitLinearWall(consumer, entry, sx, sz, ex, ez, fMinY, fMaxY, v1, v2, r, g, b, facetAlpha, uTileScale, animOffset);
                 }
             }
         }
@@ -568,6 +632,8 @@ public final class ArenaBorderRenderer {
                     double tStep = 1.0 / count;
                     double tMin = Math.clamp(t - LOCAL_CULL_DISTANCE / segLen, 0.0, 1.0);
                     double tMax = Math.clamp(t + LOCAL_CULL_DISTANCE / segLen, 0.0, 1.0);
+                    if (t * segLen <= LOCAL_CULL_DISTANCE + 16.0) tMin = 0.0;
+                    if ((1.0 - t) * segLen <= LOCAL_CULL_DISTANCE + 16.0) tMax = 1.0;
                     int kStart = Math.max(0, (int) Math.ceil(tMin / tStep));
                     int kEnd = Math.min(count, (int) Math.floor(tMax / tStep));
                     for (int k = kStart; k <= kEnd; k++) {
@@ -584,6 +650,8 @@ public final class ArenaBorderRenderer {
             if (Math.abs(pz - (cz - rz)) <= LOCAL_CULL_DISTANCE + 4.0) {
                 double startX = Math.max(cx - rx, px - LOCAL_CULL_DISTANCE);
                 double endX = Math.min(cx + rx, px + LOCAL_CULL_DISTANCE);
+                if (px - (cx - rx) <= LOCAL_CULL_DISTANCE + 16.0) startX = cx - rx;
+                if ((cx + rx) - px <= LOCAL_CULL_DISTANCE + 16.0) endX = cx + rx;
                 double firstX = (cx - rx) + Math.ceil((startX - (cx - rx)) / pillarSpacing) * pillarSpacing;
                 for (double x = firstX; x <= endX; x += pillarSpacing) {
                     emitPillarQuad(consumer, entry, (float) (x - halfWidth), (float) (cz - rz),
@@ -594,6 +662,8 @@ public final class ArenaBorderRenderer {
             if (Math.abs(pz - (cz + rz)) <= LOCAL_CULL_DISTANCE + 4.0) {
                 double startX = Math.max(cx - rx, px - LOCAL_CULL_DISTANCE);
                 double endX = Math.min(cx + rx, px + LOCAL_CULL_DISTANCE);
+                if (px - (cx - rx) <= LOCAL_CULL_DISTANCE + 16.0) startX = cx - rx;
+                if ((cx + rx) - px <= LOCAL_CULL_DISTANCE + 16.0) endX = cx + rx;
                 double firstX = (cx - rx) + Math.ceil((startX - (cx - rx)) / pillarSpacing) * pillarSpacing;
                 for (double x = firstX; x <= endX; x += pillarSpacing) {
                     emitPillarQuad(consumer, entry, (float) (x - halfWidth), (float) (cz + rz),
@@ -604,6 +674,8 @@ public final class ArenaBorderRenderer {
             if (Math.abs(px - (cx - rx)) <= LOCAL_CULL_DISTANCE + 4.0) {
                 double startZ = Math.max(cz - rz, pz - LOCAL_CULL_DISTANCE);
                 double endZ = Math.min(cz + rz, pz + LOCAL_CULL_DISTANCE);
+                if (pz - (cz - rz) <= LOCAL_CULL_DISTANCE + 16.0) startZ = cz - rz;
+                if ((cz + rz) - pz <= LOCAL_CULL_DISTANCE + 16.0) endZ = cz + rz;
                 double firstZ = (cz - rz) + Math.ceil((startZ - (cz - rz)) / pillarSpacing) * pillarSpacing;
                 for (double z = firstZ; z <= endZ; z += pillarSpacing) {
                     emitPillarQuad(consumer, entry, (float) (cx - rx), (float) (z - halfWidth),
@@ -614,6 +686,8 @@ public final class ArenaBorderRenderer {
             if (Math.abs(px - (cx + rx)) <= LOCAL_CULL_DISTANCE + 4.0) {
                 double startZ = Math.max(cz - rz, pz - LOCAL_CULL_DISTANCE);
                 double endZ = Math.min(cz + rz, pz + LOCAL_CULL_DISTANCE);
+                if (pz - (cz - rz) <= LOCAL_CULL_DISTANCE + 16.0) startZ = cz - rz;
+                if ((cz + rz) - pz <= LOCAL_CULL_DISTANCE + 16.0) endZ = cz + rz;
                 double firstZ = (cz - rz) + Math.ceil((startZ - (cz - rz)) / pillarSpacing) * pillarSpacing;
                 for (double z = firstZ; z <= endZ; z += pillarSpacing) {
                     emitPillarQuad(consumer, entry, (float) (cx + rx), (float) (z - halfWidth),
