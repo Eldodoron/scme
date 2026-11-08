@@ -372,16 +372,16 @@ public final class ArenaDetector {
                 int minRadius = ScmeConfig.COMMON_SPEC.isLoaded()
                         ? ScmeConfig.BOSS_STRUCTURE_MIN_CHUNK_RADIUS.get()
                         : 3;
-                int targetRadius = Math.max(minRadius, currentLock.chunkRadius());
+                int finalRadius;
+                int targetRadiusZ;
                 if (profile != null && profile.customChunkRadiusX() > 0) {
-                    targetRadius = Math.clamp(profile.customChunkRadiusX(), 2, 32);
-                }
-
-                int extraMargin = 0;
-                if (!hasExplicit && ScmeConfig.COMMON_SPEC.isLoaded()) {
-                    try {
-                        extraMargin = Math.clamp(ScmeConfig.BOSS_STRUCTURE_EXTRA_CHUNK_MARGIN.get(), 0, 6);
-                    } catch (Exception ignored) {}
+                    finalRadius = Math.clamp(profile.customChunkRadiusX(), 2, 32);
+                    targetRadiusZ = (targetShape == ArenaShape.RECTANGLE && profile.customChunkRadiusZ() > 0)
+                            ? Math.clamp(profile.customChunkRadiusZ(), 2, 32)
+                            : finalRadius;
+                } else {
+                    finalRadius = Math.max(minRadius, currentLock.chunkRadius());
+                    targetRadiusZ = Math.max(minRadius, currentLock.chunkRadiusZ());
                 }
 
                 int hExit = profile != null ? profile.horizontalExitBufferBlocks() : 16;
@@ -392,10 +392,7 @@ public final class ArenaDetector {
                 }
                 int vExit = profile != null ? profile.verticalExitBufferBlocks() : 10;
 
-                int finalRadius = Math.max(targetRadius + extraMargin, minRadius);
-                int targetRadiusZ = targetShape == ArenaShape.RECTANGLE ? finalRadius : finalRadius;
-
-                if (currentLock.chunkRadius() != finalRadius || currentLock.shape() != targetShape) {
+                if (currentLock.chunkRadius() != finalRadius || currentLock.chunkRadiusZ() != targetRadiusZ || currentLock.shape() != targetShape) {
                     return new ArenaZone(
                             currentLock.id(),
                             currentLock.displayName(),
@@ -802,7 +799,31 @@ public final class ArenaDetector {
                                     continue;
                                 }
 
-                                BoundingBox box = start.getBoundingBox();
+                                List<StructurePiece> pieces = start.getPieces();
+                                BoundingBox box = null;
+                                if (pieces != null && !pieces.isEmpty()) {
+                                    int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+                                    int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+                                    boolean hasPiece = false;
+                                    for (StructurePiece piece : pieces) {
+                                        BoundingBox pb = piece.getBoundingBox();
+                                        if (pb != null) {
+                                            minX = Math.min(minX, pb.minX());
+                                            minY = Math.min(minY, pb.minY());
+                                            minZ = Math.min(minZ, pb.minZ());
+                                            maxX = Math.max(maxX, pb.maxX());
+                                            maxY = Math.max(maxY, pb.maxY());
+                                            maxZ = Math.max(maxZ, pb.maxZ());
+                                            hasPiece = true;
+                                        }
+                                    }
+                                    if (hasPiece) {
+                                        box = new BoundingBox(minX, minY, minZ, maxX, maxY, maxZ);
+                                    }
+                                }
+                                if (box == null) {
+                                    box = start.getBoundingBox();
+                                }
                                 if (box == null) {
                                     continue;
                                 }

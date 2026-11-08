@@ -25,6 +25,10 @@ public abstract class ArenaBorderRenderTypes extends RenderType {
             ResourceLocation.withDefaultNamespace("textures/item/barrier.png");
     public static final ResourceLocation HEX_SHIELD_TEXTURE =
             ResourceLocation.fromNamespaceAndPath("scme", "textures/environment/hex_shield.png");
+    public static final ResourceLocation PLAIN_BARRIER_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath("scme", "textures/environment/plain_barrier.png");
+    public static final ResourceLocation PILLAR_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath("scme", "textures/environment/pillar.png");
     public static final ResourceLocation GROUND_LINE_TEXTURE =
             ResourceLocation.fromNamespaceAndPath("scme", "textures/environment/ground_line.png");
 

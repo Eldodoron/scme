@@ -1,5 +1,6 @@
 package com.eldodoron.Scme.core;
 
+import java.util.Arrays;
 import java.util.Locale;
 
 /**
@@ -10,13 +11,17 @@ public enum ArenaBorderStyle {
     WORLD_BORDER("world_border", "World Border (Blue Forcefield)"),
     BARRIER_ICONS("barrier_icons", "Barrier Icons (Red 🚫)"),
     HEX_SHIELD("hex_shield", "Hex Shield (Forcefield Grid)"),
-    GROUND_LINE("ground_line", "Ground Line (Perimeter Glow)"),
+    PLAIN_COLORED_BARRIER("plain_colored_barrier", "Plain Colored Barrier"),
     PILLARS("pillars", "Pillars (Light Ribbons)"),
-    HYBRID("hybrid", "Hybrid (Ground Line + World Border)"),
+    HYBRID("hybrid", "Hybrid (Plain Colored Barrier + World Border)"),
     OFF("off", "Disabled");
 
     private final String id;
     private final String displayName;
+
+    private static final ArenaBorderStyle[] CONCRETE_VALUES = Arrays.stream(values())
+            .filter(style -> style != DEFAULT)
+            .toArray(ArenaBorderStyle[]::new);
 
     ArenaBorderStyle(String id, String displayName) {
         this.id = id;
@@ -31,6 +36,14 @@ public enum ArenaBorderStyle {
         return displayName;
     }
 
+    /**
+     * Returns all concrete visual styles, excluding {@link #DEFAULT} ("Follow Global Setting").
+     * Used for global border style configuration where a concrete style must be selected.
+     */
+    public static ArenaBorderStyle[] concreteValues() {
+        return CONCRETE_VALUES.clone();
+    }
+
     public static ArenaBorderStyle fromString(String name, ArenaBorderStyle fallback) {
         if (name == null || name.isBlank()) return fallback;
         String clean = name.trim().toLowerCase(Locale.ROOT);
@@ -39,6 +52,13 @@ public enum ArenaBorderStyle {
         }
         if (clean.equals("barrier_icons") || clean.equals("barrier_blocks") || clean.equals("icons")) {
             return BARRIER_ICONS;
+        }
+        if (clean.equals("plain_colored_barrier") || clean.equals("plain") || clean.equals("solid")
+                || clean.equals("ground_line") || clean.equals("groundline")) {
+            return PLAIN_COLORED_BARRIER;
+        }
+        if (clean.equals("off") || clean.equals("disabled") || clean.equals("none")) {
+            return OFF;
         }
         for (ArenaBorderStyle style : values()) {
             if (style.id.equalsIgnoreCase(clean) || style.name().equalsIgnoreCase(clean)) {

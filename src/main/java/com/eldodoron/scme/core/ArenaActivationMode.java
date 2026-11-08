@@ -88,6 +88,13 @@ public final class ArenaActivationMode {
     }
 
     public static String getModOrStructureAlias(String s) {
+        if (s == null || s.isBlank()) {
+            return null;
+        }
+        String clean = s.trim().toLowerCase(Locale.ROOT);
+        if (clean.equals("desert_temple") || clean.equals("desert_pyramid") || clean.equals("minecraft:desert_temple")) {
+            return "minecraft:desert_pyramid";
+        }
         return null;
     }
 

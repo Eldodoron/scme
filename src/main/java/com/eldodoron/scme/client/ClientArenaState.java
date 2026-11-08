@@ -88,9 +88,10 @@ public final class ClientArenaState {
                 }
                 // Immediately center the client chunk storage & ViewArea on the arena center
                 mc.level.getChunkSource().updateViewCenter(zone.centerChunkX(), zone.centerChunkZ());
-                ArenaDebugRecorder.onArenaActivated(zone);
-                // Wipe occlusion graph on lock to immediately cull chunks outside the arena
-                mc.levelRenderer.needsUpdate();
+                // Wipe occlusion graph on lock only when zone transitions from null or arena ID changes
+                if (previous == null || !previous.id().equals(zone.id())) {
+                    mc.levelRenderer.needsUpdate();
+                }
             } else if (previous != null && mc.player != null) {
                 // Re-center on the player's actual chunk position when unlocking
                 mc.level.getChunkSource().updateViewCenter(mc.player.chunkPosition().x, mc.player.chunkPosition().z);

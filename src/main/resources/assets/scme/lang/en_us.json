@@ -102,7 +102,7 @@
   "config.scme.category.borders.tooltip": "In-world geometric visual borders and forcefields around active arena perimeters.",
   "config.scme.borders.global_style": "Global Border Style",
   "config.scme.borders.global_style.short": "Border Style",
-  "config.scme.borders.global_style.tooltip": "Visual appearance of in-world boundary walls: World Border (authentic animated blue forcefield), Hex Shield (honeycomb forcefield), Ground Line (perimeter ground glow), Pillars (vertical light ribbons), Hybrid (ground line + world border), Barrier Icons (red 🚫 blocks), or Off.",
+  "config.scme.borders.global_style.tooltip": "Visual appearance of in-world boundary walls: World Border (authentic animated blue forcefield), Hex Shield (honeycomb forcefield), Plain Colored Barrier (solid translucent forcefield wall), Pillars (vertical light ribbons), Hybrid (plain colored barrier + world border), Barrier Icons (red 🚫 blocks), or Off.",
   "config.scme.borders.global_alpha": "Global Border Opacity",
   "config.scme.borders.global_alpha.tooltip": "Global transparency of in-world arena borders (10% to 100%).",
   "config.scme.borders.global_hue_shift": "Global Hue Shift (Degrees)",

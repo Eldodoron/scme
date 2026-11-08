@@ -422,16 +422,19 @@ public final class ClothConfigIntegration {
                 .setTooltip(Component.translatable("config.scme.category.borders.tooltip"));
 
         ArenaBorderStyle currentGlobalBorderStyle = ScmeConfig.COMMON_SPEC.isLoaded()
-                ? ArenaBorderStyle.fromString(ScmeConfig.GLOBAL_BORDER_STYLE.get(), ArenaBorderStyle.WORLD_BORDER)
-                : ArenaBorderStyle.WORLD_BORDER;
-        borderSub.add(eb.startEnumSelector(
+                ? ArenaBorderStyle.fromString(ScmeConfig.GLOBAL_BORDER_STYLE.get(), ArenaBorderStyle.OFF)
+                : ArenaBorderStyle.OFF;
+        if (currentGlobalBorderStyle == ArenaBorderStyle.DEFAULT) {
+            currentGlobalBorderStyle = ArenaBorderStyle.OFF;
+        }
+        borderSub.add(eb.startSelector(
                         Component.translatable("config.scme.borders.global_style"),
-                        ArenaBorderStyle.class,
+                        ArenaBorderStyle.concreteValues(),
                         currentGlobalBorderStyle)
-                .setDefaultValue(ArenaBorderStyle.WORLD_BORDER)
-                .setEnumNameProvider(e -> Component.literal(((ArenaBorderStyle) e).displayName()))
+                .setDefaultValue(ArenaBorderStyle.OFF)
+                .setNameProvider(e -> Component.literal(e.displayName()))
                 .setTooltip(
-                        Component.literal("Authentic barrier icons, honeycomb forcefield grid, glowing ground line, or light pillars."),
+                        Component.literal("Authentic barrier icons, honeycomb forcefield grid, plain colored barrier, or light pillars."),
                         Component.literal("Renders purely via world geometry in AFTER_TRANSLUCENT_BLOCKS without altering Minecraft fog.")
                 )
                 .setSaveConsumer(val -> pendingSaveActions.add(() -> {
@@ -453,22 +456,6 @@ public final class ClothConfigIntegration {
                 .setSaveConsumer(val -> pendingSaveActions.add(() -> {
                     if (ScmeConfig.COMMON_SPEC.isLoaded()) {
                         ScmeConfig.GLOBAL_BORDER_ALPHA.set(Math.clamp(val / 100.0, 0.10, 1.00));
-                    }
-                }))
-                .build());
-
-        int currentGlobalHue = ScmeConfig.COMMON_SPEC.isLoaded()
-                ? ScmeConfig.GLOBAL_BORDER_HUE_SHIFT.get()
-                : 0;
-        borderSub.add(eb.startIntSlider(
-                        Component.translatable("config.scme.borders.global_hue_shift"),
-                        currentGlobalHue, 0, 360)
-                .setDefaultValue(0)
-                .setTextGetter(v -> v == 0 ? Component.literal("0° (Authentic Colors)") : Component.literal(v + "° (Hue Rotation)"))
-                .setTooltip(Component.literal("Controls color hue shifting across the 360° rainbow spectrum. 0° leaves colors untinted."))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.GLOBAL_BORDER_HUE_SHIFT.set(Math.clamp(val, 0, 360));
                     }
                 }))
                 .build());
@@ -648,6 +635,8 @@ public final class ClothConfigIntegration {
                 "minecraft:fortress", "Nether Fortress (Blaze & Wither Skeleton)", ArenaShape.RECTANGLE, false);
         addStructureSubCategory(vanillaTab, eb, structureTunings,
                 "minecraft:trial_chambers", "Trial Chambers (Breeze / Ominous Vault)", ArenaShape.RECTANGLE, false);
+        addStructureSubCategory(vanillaTab, eb, structureTunings,
+                "minecraft:desert_pyramid", "Desert Temple", ArenaShape.SQUARE, false);
 
         // Vanilla boss mob toggles
         SubCategoryBuilder vanillaBossesSub = eb.startSubCategory(Component.literal("Vanilla Boss Mob Triggers"))
@@ -662,6 +651,13 @@ public final class ClothConfigIntegration {
         vanillaTab.addEntry(vanillaBossesSub.build());
 
         ConfigCategory advancedTab = builder.getOrCreateCategory(Component.translatable("config.scme.tab.advanced"));
+
+        // Vanilla Structures (Desert Temple)
+        SubCategoryBuilder vanillaStructuresGroup = eb.startSubCategory(Component.literal("Vanilla Structures (Desert Temple)"))
+                .setExpanded(false)
+                .setTooltip(Component.literal("Calibrated footprints and chunk radii for Vanilla structures including Desert Temple."));
+        addStructureToGroup(vanillaStructuresGroup, eb, structureTunings, "minecraft:desert_pyramid", "Desert Temple", ArenaShape.SQUARE);
+        advancedTab.addEntry(vanillaStructuresGroup.build());
 
         // L_Ender's Cataclysm
         SubCategoryBuilder cataclysmGroup = eb.startSubCategory(Component.literal("L_Ender's Cataclysm (10 Boss Structures)"))
@@ -1279,8 +1275,17 @@ public final class ClothConfigIntegration {
             ArenaShape defaultShape,
             boolean expanded
     ) {
-        MutableStructureTuning tuning = new MutableStructureTuning(structureId, displayTitle, defaultShape);
-        tunings.add(tuning);
+        MutableStructureTuning existing = null;
+        for (MutableStructureTuning t : tunings) {
+            if (t.structureId.equalsIgnoreCase(structureId)) {
+                existing = t;
+                break;
+            }
+        }
+        final MutableStructureTuning tuning = existing != null ? existing : new MutableStructureTuning(structureId, displayTitle, defaultShape);
+        if (existing == null) {
+            tunings.add(tuning);
+        }
 
         SubCategoryBuilder sub = eb.startSubCategory(Component.literal(displayTitle))
                 .setExpanded(expanded)
@@ -1380,9 +1385,9 @@ public final class ClothConfigIntegration {
                         Component.literal("Follow Global Setting (Default): Uses the global border style setting."),
                         Component.literal("Barrier: Authentic Minecraft barrier texture wall."),
                         Component.literal("Hex Shield: Translucent honeycomb forcefield grid."),
-                        Component.literal("Ground Line: Glowing perimeter boundary line along ground."),
+                        Component.literal("Plain Colored Barrier: Solid translucent colored forcefield wall without icons or scanlines."),
                         Component.literal("Pillars: Spaced vertical light ribbons."),
-                        Component.literal("Hybrid: Ground line + barrier wall."),
+                        Component.literal("Hybrid: Plain colored barrier + world border."),
                         Component.literal("Disabled: Never render borders for this structure.")
                 )
                 .setSaveConsumer(val -> {

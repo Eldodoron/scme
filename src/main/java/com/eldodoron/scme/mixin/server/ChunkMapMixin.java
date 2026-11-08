@@ -127,11 +127,11 @@ public abstract class ChunkMapMixin {
                 Scme$syncDistanceManagerTickets();
 
                 if (sectionChanged) {
-                    if (!wasIgnored) {
-                        this.getDistanceManager().removePlayer(oldSectionPos, player);
-                    }
                     if (!shouldSkip) {
                         this.getDistanceManager().addPlayer(arenaCenterPos, player);
+                    }
+                    if (!wasIgnored) {
+                        this.getDistanceManager().removePlayer(oldSectionPos, player);
                     }
                 } else if (wasIgnored != shouldSkip) {
                     if (!wasIgnored && shouldSkip) {
@@ -170,7 +170,9 @@ public abstract class ChunkMapMixin {
             String releaseReason = ArenaDetector.determineReleaseReason(player, previousLock, manualOverride);
             ArenaLockManager.removeActiveLock(uuid);
             Scme$syncDistanceManagerTickets();
-            player.connection.send(new ClientboundSetChunkCacheRadiusPacket(this.serverViewDistance));
+            player.connection.send(new ClientboundSetChunkCacheRadiusPacket(
+                    Math.max(this.serverViewDistance, this.getPlayerViewDistance(player))
+            ));
             ArenaLockManager.notifyLockReleased(player, previousLock, releaseReason, ArenaDetector.getBossMatchedEntity(player));
             ArenaDetector.clearPlayerBossState(uuid);
 

@@ -57,9 +57,12 @@ public final class NativeFallbackConfigScreen extends Screen {
         this.considerAllStructures = ScmeConfig.COMMON_SPEC.isLoaded() && ScmeConfig.CONSIDER_ALL_STRUCTURES.get();
         this.minHorizontalSpanSum = ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.get() : 100;
         this.borderStyle = com.eldodoron.Scme.core.ArenaBorderStyle.fromString(
-                ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.GLOBAL_BORDER_STYLE.get() : "BARRIER",
-                com.eldodoron.Scme.core.ArenaBorderStyle.WORLD_BORDER
+                ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.GLOBAL_BORDER_STYLE.get() : "off",
+                com.eldodoron.Scme.core.ArenaBorderStyle.OFF
         );
+        if (this.borderStyle == com.eldodoron.Scme.core.ArenaBorderStyle.DEFAULT) {
+            this.borderStyle = com.eldodoron.Scme.core.ArenaBorderStyle.OFF;
+        }
         this.borderAlpha = ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.GLOBAL_BORDER_ALPHA.get() : 0.8;
     }
 
@@ -154,15 +157,8 @@ public final class NativeFallbackConfigScreen extends Screen {
                         (btn, val) -> this.minHorizontalSpanSum = val));
 
         this.addRenderableWidget(CycleButton.builder((com.eldodoron.Scme.core.ArenaBorderStyle s) -> Component.literal(s.displayName()))
-                .withValues(List.of(
-                        com.eldodoron.Scme.core.ArenaBorderStyle.WORLD_BORDER,
-                        com.eldodoron.Scme.core.ArenaBorderStyle.HEX_SHIELD,
-                        com.eldodoron.Scme.core.ArenaBorderStyle.GROUND_LINE,
-                        com.eldodoron.Scme.core.ArenaBorderStyle.PILLARS,
-                        com.eldodoron.Scme.core.ArenaBorderStyle.HYBRID,
-                        com.eldodoron.Scme.core.ArenaBorderStyle.OFF
-                ))
-                .withInitialValue(this.borderStyle == com.eldodoron.Scme.core.ArenaBorderStyle.DEFAULT ? com.eldodoron.Scme.core.ArenaBorderStyle.WORLD_BORDER : this.borderStyle)
+                .withValues(com.eldodoron.Scme.core.ArenaBorderStyle.concreteValues())
+                .withInitialValue(this.borderStyle == com.eldodoron.Scme.core.ArenaBorderStyle.DEFAULT ? com.eldodoron.Scme.core.ArenaBorderStyle.OFF : this.borderStyle)
                 .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.borders.global_style.tooltip")))
                 .create(centerX - buttonWidth / 2, startY + spacing * 7, halfWidth, buttonHeight,
                         Component.translatable("config.scme.borders.global_style.short"),

@@ -1607,11 +1607,34 @@ class ArenaZoneTest {
         assertEquals(ArenaBorderStyle.WORLD_BORDER, ArenaBorderStyle.fromString("world_border", ArenaBorderStyle.DEFAULT));
         assertEquals(ArenaBorderStyle.BARRIER_ICONS, ArenaBorderStyle.fromString("barrier_icons", ArenaBorderStyle.DEFAULT));
         assertEquals(ArenaBorderStyle.HEX_SHIELD, ArenaBorderStyle.fromString("hex_shield", ArenaBorderStyle.DEFAULT));
-        assertEquals(ArenaBorderStyle.GROUND_LINE, ArenaBorderStyle.fromString("GROUND_LINE", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.PLAIN_COLORED_BARRIER, ArenaBorderStyle.fromString("plain_colored_barrier", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.PLAIN_COLORED_BARRIER, ArenaBorderStyle.fromString("plain", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.PLAIN_COLORED_BARRIER, ArenaBorderStyle.fromString("solid", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.PLAIN_COLORED_BARRIER, ArenaBorderStyle.fromString("GROUND_LINE", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.PLAIN_COLORED_BARRIER, ArenaBorderStyle.fromString("ground_line", ArenaBorderStyle.DEFAULT));
         assertEquals(ArenaBorderStyle.PILLARS, ArenaBorderStyle.fromString("pillars", ArenaBorderStyle.DEFAULT));
         assertEquals(ArenaBorderStyle.HYBRID, ArenaBorderStyle.fromString("hybrid", ArenaBorderStyle.DEFAULT));
         assertEquals(ArenaBorderStyle.OFF, ArenaBorderStyle.fromString("off", ArenaBorderStyle.DEFAULT));
         assertEquals(ArenaBorderStyle.WORLD_BORDER, ArenaBorderStyle.fromString("invalid_style", ArenaBorderStyle.WORLD_BORDER));
+
+        // Verify PLAIN_COLORED_BARRIER metadata
+        assertNotNull(ArenaBorderStyle.PLAIN_COLORED_BARRIER);
+        assertEquals("plain_colored_barrier", ArenaBorderStyle.PLAIN_COLORED_BARRIER.id());
+        assertEquals("Plain Colored Barrier", ArenaBorderStyle.PLAIN_COLORED_BARRIER.displayName());
+
+        // Verify concreteValues() contract: strictly excludes DEFAULT and contains all 7 concrete styles
+        ArenaBorderStyle[] concrete = ArenaBorderStyle.concreteValues();
+        assertNotNull(concrete, "concreteValues() must return non-null array");
+        assertEquals(7, concrete.length, "concreteValues() must contain exactly 7 concrete styles");
+        java.util.List<ArenaBorderStyle> concreteList = java.util.Arrays.asList(concrete);
+        assertFalse(concreteList.contains(ArenaBorderStyle.DEFAULT), "concreteValues() must NOT contain DEFAULT");
+        assertTrue(concreteList.contains(ArenaBorderStyle.WORLD_BORDER));
+        assertTrue(concreteList.contains(ArenaBorderStyle.BARRIER_ICONS));
+        assertTrue(concreteList.contains(ArenaBorderStyle.HEX_SHIELD));
+        assertTrue(concreteList.contains(ArenaBorderStyle.PLAIN_COLORED_BARRIER));
+        assertTrue(concreteList.contains(ArenaBorderStyle.PILLARS));
+        assertTrue(concreteList.contains(ArenaBorderStyle.HYBRID));
+        assertTrue(concreteList.contains(ArenaBorderStyle.OFF));
 
         // 2. ArenaBorderColorHelper color parsing & hue shifting
         assertEquals(0xFF5500, com.eldodoron.Scme.client.border.ArenaBorderColorHelper.parseColor("#FF5500", 0));
@@ -1664,6 +1687,24 @@ class ArenaZoneTest {
         assertNotNull(monument);
         assertEquals(ArenaBorderStyle.PILLARS, monument.borderStyle());
         assertEquals(0x00E5D0, monument.borderColor(), "Ocean Monument must have Prismarine Turquoise default color");
+
+        // Verify Desert Temple built-in profile (R=3, SQUARE, DEFAULT border style)
+        StructureArenaProfiles.Profile desertPyramid = StructureArenaProfiles.getProfile(ResourceLocation.fromNamespaceAndPath("minecraft", "desert_pyramid"));
+        assertNotNull(desertPyramid, "Desert Temple (minecraft:desert_pyramid) must have a registered built-in profile");
+        assertEquals(3, desertPyramid.customChunkRadiusX(), "Desert Temple default chunk radius X must be 3");
+        assertEquals(3, desertPyramid.customChunkRadiusZ(), "Desert Temple default chunk radius Z must be 3");
+        assertEquals(ArenaShape.SQUARE, desertPyramid.preferredShape(), "Desert Temple shape must be SQUARE");
+        assertEquals(ArenaBorderStyle.DEFAULT, desertPyramid.borderStyle(), "Desert Temple border style must default to DEFAULT");
+        assertEquals(2, desertPyramid.horizontalEnterPaddingBlocks());
+        assertEquals(10, desertPyramid.horizontalExitBufferBlocks());
+
+        // Also verify unprefixed string and alias resolution
+        StructureArenaProfiles.Profile desertUnprefixed = StructureArenaProfiles.getProfile("desert_pyramid");
+        assertNotNull(desertUnprefixed, "desert_pyramid unprefixed key must resolve to profile");
+        assertEquals(3, desertUnprefixed.customChunkRadiusX());
+        StructureArenaProfiles.Profile desertAlias = StructureArenaProfiles.getProfile("desert_temple");
+        assertNotNull(desertAlias, "desert_temple alias must resolve to profile");
+        assertEquals(3, desertAlias.customChunkRadiusX());
 
         // 5. Custom structure profile parsing (including 13-token border syntax)
         String customLine = "mymod:neon_colosseum;Neon Colosseum;circle;4;12;2;10;14;6;6;hex_shield;#FF0055;0.75";
@@ -1733,5 +1774,77 @@ class ArenaZoneTest {
         int whiteShiftedNeg120 = com.eldodoron.Scme.client.border.ArenaBorderColorHelper.applyHueShift(white, -120);
         int bWhiteNeg = whiteShiftedNeg120 & 0xFF;
         assertTrue(bWhiteNeg > 240, "Shifting white by -120 degrees must produce saturated blue");
+    }
+
+    @Test
+    void testMilestone1EnumsAndProfilesIntegrity() {
+        // 1. PLAIN_COLORED_BARRIER existence, ID, and Display Name
+        assertNotNull(ArenaBorderStyle.PLAIN_COLORED_BARRIER);
+        assertEquals("plain_colored_barrier", ArenaBorderStyle.PLAIN_COLORED_BARRIER.id());
+        assertEquals("Plain Colored Barrier", ArenaBorderStyle.PLAIN_COLORED_BARRIER.displayName());
+
+        // 2. concreteValues() contract: contains all concrete styles, strictly excludes DEFAULT
+        ArenaBorderStyle[] concrete = ArenaBorderStyle.concreteValues();
+        assertNotNull(concrete, "concreteValues() must return non-null array");
+        assertEquals(7, concrete.length, "concreteValues() must contain exactly 7 concrete styles");
+        java.util.List<ArenaBorderStyle> concreteList = java.util.Arrays.asList(concrete);
+        assertFalse(concreteList.contains(ArenaBorderStyle.DEFAULT), "concreteValues() must NOT contain DEFAULT");
+        assertTrue(concreteList.contains(ArenaBorderStyle.WORLD_BORDER));
+        assertTrue(concreteList.contains(ArenaBorderStyle.BARRIER_ICONS));
+        assertTrue(concreteList.contains(ArenaBorderStyle.HEX_SHIELD));
+        assertTrue(concreteList.contains(ArenaBorderStyle.PLAIN_COLORED_BARRIER));
+        assertTrue(concreteList.contains(ArenaBorderStyle.PILLARS));
+        assertTrue(concreteList.contains(ArenaBorderStyle.HYBRID));
+        assertTrue(concreteList.contains(ArenaBorderStyle.OFF));
+
+        // 3. fromString parsing: standard, alias, and legacy ground_line
+        assertEquals(ArenaBorderStyle.PLAIN_COLORED_BARRIER,
+                ArenaBorderStyle.fromString("plain_colored_barrier", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.PLAIN_COLORED_BARRIER,
+                ArenaBorderStyle.fromString("PLAIN_COLORED_BARRIER", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.PLAIN_COLORED_BARRIER,
+                ArenaBorderStyle.fromString("plain", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.PLAIN_COLORED_BARRIER,
+                ArenaBorderStyle.fromString("solid", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.PLAIN_COLORED_BARRIER,
+                ArenaBorderStyle.fromString("GROUND_LINE", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.PLAIN_COLORED_BARRIER,
+                ArenaBorderStyle.fromString("ground_line", ArenaBorderStyle.DEFAULT));
+
+        // 4. Desert Temple built-in profile registration and default chunk radius R=3
+        StructureArenaProfiles.Profile desertPyramid = StructureArenaProfiles.getProfile("minecraft:desert_pyramid");
+        assertNotNull(desertPyramid, "minecraft:desert_pyramid must have a registered built-in profile");
+        assertEquals("minecraft:desert_pyramid", desertPyramid.structureId());
+        assertEquals(3, desertPyramid.customChunkRadiusX(), "Desert Temple default chunk radius X must be 3");
+        assertEquals(3, desertPyramid.customChunkRadiusZ(), "Desert Temple default chunk radius Z must be 3");
+        assertEquals(ArenaShape.SQUARE, desertPyramid.preferredShape(), "Desert Temple shape must be SQUARE");
+        assertEquals(ArenaBorderStyle.DEFAULT, desertPyramid.borderStyle(), "Desert Temple border style must default to DEFAULT");
+        assertEquals(2, desertPyramid.horizontalEnterPaddingBlocks());
+        assertEquals(10, desertPyramid.horizontalExitBufferBlocks());
+
+        // Alias resolution
+        StructureArenaProfiles.Profile desertShort = StructureArenaProfiles.getProfile("desert_pyramid");
+        assertNotNull(desertShort, "Unprefixed 'desert_pyramid' must resolve to Desert Temple profile");
+        assertEquals(3, desertShort.customChunkRadiusX());
+
+        StructureArenaProfiles.Profile desertAlias = StructureArenaProfiles.getProfile("desert_temple");
+        assertNotNull(desertAlias, "Alias 'desert_temple' must resolve to Desert Temple profile");
+        assertEquals(3, desertAlias.customChunkRadiusX());
+
+        // 5. Hydra Lair R=6 calibration and bounds
+        StructureArenaProfiles.Profile hydra = StructureArenaProfiles.getProfile("twilightforest:hydra_lair");
+        assertNotNull(hydra, "twilightforest:hydra_lair must have a registered built-in profile");
+        assertEquals(6, hydra.customChunkRadiusX(), "Hydra Lair default chunk radius X must be calibrated to R=6");
+        assertEquals(6, hydra.customChunkRadiusZ(), "Hydra Lair default chunk radius Z must be calibrated to R=6");
+        assertEquals(4, hydra.horizontalEnterPaddingBlocks(), "Hydra Lair horizontal enter padding must be 4");
+        assertEquals(16, hydra.horizontalExitBufferBlocks(), "Hydra Lair horizontal exit buffer must be 16");
+        assertEquals(16, hydra.extraSkyHeadroomBlocks(), "Hydra Lair extra sky headroom must be 16");
+        assertEquals(ArenaBorderStyle.HYBRID, hydra.borderStyle(), "Hydra Lair border style must be HYBRID");
+
+        // 6. ArenaBorderStyle.OFF contract
+        assertEquals("off", ArenaBorderStyle.OFF.id());
+        assertEquals("Disabled", ArenaBorderStyle.OFF.displayName());
+        assertEquals(ArenaBorderStyle.OFF, ArenaBorderStyle.fromString("off", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.OFF, ArenaBorderStyle.fromString("disabled", ArenaBorderStyle.DEFAULT));
     }
 }

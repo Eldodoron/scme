@@ -17,11 +17,13 @@ public class ClientChunkCacheMixin {
 
     @ModifyVariable(method = "updateViewRadius", at = @At("HEAD"), ordinal = 0, argsOnly = true)
     private int Scme$ensureArenaStorageRadius(int viewRadius) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        int effectiveRd = (mc != null && mc.options != null) ? mc.options.getEffectiveRenderDistance() : 12;
         ArenaZone zone = ClientArenaState.getActiveZone();
         if (zone != null) {
-            return Math.max(viewRadius, zone.chunkTrackingRadius());
+            return Math.max(viewRadius, Math.max(effectiveRd, zone.chunkTrackingRadius()));
         }
-        return viewRadius;
+        return Math.max(viewRadius, effectiveRd);
     }
 
     @ModifyVariable(method = "updateViewCenter", at = @At("HEAD"), ordinal = 0, argsOnly = true)

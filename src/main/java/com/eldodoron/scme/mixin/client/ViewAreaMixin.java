@@ -19,20 +19,16 @@ public class ViewAreaMixin {
     private int Scme$ensureArenaViewDistance(int viewDistanceChunks) {
         ArenaZone lock = ClientArenaState.getActiveZone();
         if (lock != null) {
-            return Math.max(viewDistanceChunks, lock.chunkTrackingRadius());
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            double camDistChunks = 0.0;
+            if (mc != null && mc.player != null) {
+                double dx = mc.player.getX() - lock.centerBlockX();
+                double dz = mc.player.getZ() - lock.centerBlockZ();
+                camDistChunks = Math.hypot(dx, dz) / 16.0;
+            }
+            int requiredRadius = lock.chunkTrackingRadius() + (int) Math.ceil(camDistChunks);
+            return Math.max(viewDistanceChunks, requiredRadius);
         }
         return viewDistanceChunks;
-    }
-
-    @ModifyVariable(method = "repositionCamera", at = @At("HEAD"), ordinal = 0, argsOnly = true)
-    private double Scme$lockCameraX(double originalX) {
-        ArenaZone lock = ClientArenaState.getActiveZone();
-        return lock != null ? (double) lock.centerBlockX() : originalX;
-    }
-
-    @ModifyVariable(method = "repositionCamera", at = @At("HEAD"), ordinal = 1, argsOnly = true)
-    private double Scme$lockCameraZ(double originalZ) {
-        ArenaZone lock = ClientArenaState.getActiveZone();
-        return lock != null ? (double) lock.centerBlockZ() : originalZ;
     }
 }

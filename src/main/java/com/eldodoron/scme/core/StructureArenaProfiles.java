@@ -84,7 +84,7 @@ public final class StructureArenaProfiles {
 
     static {
         // L_Ender's Cataclysm
-        registerBuiltIn(new Profile("cataclysm:kobolediator_shrine", "Kobolediator Shrine", ArenaShape.SQUARE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.GROUND_LINE, 0xBF360C, 0.75f));
+        registerBuiltIn(new Profile("cataclysm:kobolediator_shrine", "Kobolediator Shrine", ArenaShape.SQUARE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.PLAIN_COLORED_BARRIER, 0xBF360C, 0.75f));
         registerBuiltIn(new Profile("cataclysm:cursed_pyramid", "Cursed Pyramid (Ancient Remnant)", ArenaShape.SQUARE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.WORLD_BORDER, 0xFFB300, 0.75f));
         registerBuiltIn(new Profile("cataclysm:ancient_factory", "Ancient Factory (The Harbinger)", ArenaShape.RECTANGLE, 0, 8, 0, 8, 0, 0, 0, ArenaBorderStyle.HEX_SHIELD, 0xFF1744, 0.80f));
         registerBuiltIn(new Profile("cataclysm:acropolis", "Acropolis (Scylla)", ArenaShape.RECTANGLE, 0, 10, 0, 8, 16, 0, 0, ArenaBorderStyle.PILLARS, 0x00E5FF, 0.80f));
@@ -96,25 +96,25 @@ public final class StructureArenaProfiles {
         registerBuiltIn(new Profile("cataclysm:amethyst_nest", "Amethyst Nest (Amethyst Crab)", ArenaShape.DIAMOND, 0, 8, 0, 8, 0, 0, 0, ArenaBorderStyle.HEX_SHIELD, 0xB388FF, 0.75f));
 
         // The Twilight Forest
-        registerBuiltIn(new Profile("twilightforest:naga_courtyard", "Naga Courtyard", ArenaShape.SQUARE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.GROUND_LINE, 0x00E676, 0.75f));
+        registerBuiltIn(new Profile("twilightforest:naga_courtyard", "Naga Courtyard", ArenaShape.SQUARE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.PLAIN_COLORED_BARRIER, 0x00E676, 0.75f));
         registerBuiltIn(new Profile("twilightforest:lich_tower", "Lich Tower", ArenaShape.SQUARE, 2, 10, 0, 10, 16, 0, 0, ArenaBorderStyle.PILLARS, 0x18FFFF, 0.80f));
-        registerBuiltIn(new Profile("twilightforest:minoshroom_labyrinth", "Minoshroom Labyrinth", ArenaShape.SQUARE, 0, 8, 0, 8, 0, 0, 0, ArenaBorderStyle.GROUND_LINE, 0x8D6E63, 0.75f));
-        registerBuiltIn(new Profile("twilightforest:hydra_lair", "Hydra Lair", ArenaShape.CIRCLE, 4, 12, 0, 12, 16, 0, 0, ArenaBorderStyle.HYBRID, 0xFF6D00, 0.85f));
+        registerBuiltIn(new Profile("twilightforest:minoshroom_labyrinth", "Minoshroom Labyrinth", ArenaShape.SQUARE, 0, 8, 0, 8, 0, 0, 0, ArenaBorderStyle.PLAIN_COLORED_BARRIER, 0x8D6E63, 0.75f));
+        registerBuiltIn(new Profile("twilightforest:hydra_lair", "Hydra Lair", ArenaShape.CIRCLE, 4, 16, 0, 12, 16, 6, 6, ArenaBorderStyle.HYBRID, 0xFF6D00, 0.85f));
         registerBuiltIn(new Profile("twilightforest:knight_stronghold", "Knight Stronghold", ArenaShape.RECTANGLE, 0, 8, 0, 8, 0, 0, 0, ArenaBorderStyle.WORLD_BORDER, 0xFFEA00, 0.75f));
         registerBuiltIn(new Profile("twilightforest:dark_tower", "Ur-Ghast Dark Tower", ArenaShape.SQUARE, 2, 12, 0, 12, 20, 0, 0, ArenaBorderStyle.HEX_SHIELD, 0xD50000, 0.85f));
-        registerBuiltIn(new Profile("twilightforest:yeti_cave", "Alpha Yeti Cave", ArenaShape.SQUARE, 0, 8, 0, 8, 4, 0, 0, ArenaBorderStyle.GROUND_LINE, 0x84FFFF, 0.75f));
+        registerBuiltIn(new Profile("twilightforest:yeti_cave", "Alpha Yeti Cave", ArenaShape.SQUARE, 0, 8, 0, 8, 4, 0, 0, ArenaBorderStyle.PLAIN_COLORED_BARRIER, 0x84FFFF, 0.75f));
         registerBuiltIn(new Profile("twilightforest:aurora_palace", "Snow Queen Aurora Palace", ArenaShape.RECTANGLE, 2, 10, 0, 10, 16, 0, 0, ArenaBorderStyle.HEX_SHIELD, 0xA7FFEB, 0.80f));
 
         // Mowzie's Mobs, Alex's Caves & Blue Skies
         registerBuiltIn(new Profile("mowziesmobs:wrought_chamber", "Ferrous Wroughtnaut Chamber", ArenaShape.SQUARE, 0, 8, 0, 6, 0, 0, 0, ArenaBorderStyle.WORLD_BORDER, 0xB0BEC5, 0.75f));
         registerBuiltIn(new Profile("mowziesmobs:frostmaw_spawn", "Frostmaw Lair", ArenaShape.CIRCLE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.PILLARS, 0x00E5FF, 0.80f));
-        registerBuiltIn(new Profile("mowziesmobs:umvuthana_grove", "Umvuthi Sunbird Grove", ArenaShape.SQUARE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.GROUND_LINE, 0xFFD600, 0.75f));
+        registerBuiltIn(new Profile("mowziesmobs:umvuthana_grove", "Umvuthi Sunbird Grove", ArenaShape.SQUARE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.PLAIN_COLORED_BARRIER, 0xFFD600, 0.75f));
         registerBuiltIn(new Profile("mowziesmobs:monastery", "Tongbi Sculptor Monastery", ArenaShape.RECTANGLE, 2, 10, 0, 10, 16, 0, 0, ArenaBorderStyle.WORLD_BORDER, 0xFF9800, 0.75f));
         registerBuiltIn(new Profile("alexscaves:volcano", "Luxtructosaurus Volcano", ArenaShape.CIRCLE, 2, 12, 0, 10, 16, 0, 0, ArenaBorderStyle.HYBRID, 0xFF3D00, 0.85f));
-        registerBuiltIn(new Profile("alexscaves:forsaken_cabin", "Forsaken Cabin", ArenaShape.SQUARE, 0, 8, 0, 8, 4, 0, 0, ArenaBorderStyle.GROUND_LINE, 0x76FF03, 0.75f));
+        registerBuiltIn(new Profile("alexscaves:forsaken_cabin", "Forsaken Cabin", ArenaShape.SQUARE, 0, 8, 0, 8, 4, 0, 0, ArenaBorderStyle.PLAIN_COLORED_BARRIER, 0x76FF03, 0.75f));
         registerBuiltIn(new Profile("blue_skies:everbright_blinding_dungeon", "Summoner Tower", ArenaShape.SQUARE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.PILLARS, 0x40C4FF, 0.80f));
         registerBuiltIn(new Profile("blue_skies:everdawn_blinding_dungeon", "Alchemist Tower", ArenaShape.SQUARE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.PILLARS, 0xFF6E40, 0.80f));
-        registerBuiltIn(new Profile("blue_skies:nature_dungeon", "Starlit Crusher Dungeon", ArenaShape.RECTANGLE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.GROUND_LINE, 0x00C853, 0.75f));
+        registerBuiltIn(new Profile("blue_skies:nature_dungeon", "Starlit Crusher Dungeon", ArenaShape.RECTANGLE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.PLAIN_COLORED_BARRIER, 0x00C853, 0.75f));
         registerBuiltIn(new Profile("blue_skies:poison_dungeon", "Arachnarch Dungeon", ArenaShape.RECTANGLE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.HEX_SHIELD, 0xAA00FF, 0.80f));
 
         // Bosses of Mass Destruction (BOMD)
@@ -124,14 +124,14 @@ public final class StructureArenaProfiles {
         registerBuiltIn(new Profile("bosses_of_mass_destruction:void_blossom", "Void Blossom Cavern", ArenaShape.CIRCLE, 0, 8, 0, 8, 0, 0, 0, ArenaBorderStyle.HEX_SHIELD, 0xFF4081, 0.80f));
 
         // Integrated Dungeons and Structures (IDAS)
-        registerBuiltIn(new Profile("idas:labyrinth", "Labyrinth", ArenaShape.SQUARE, 0, 8, 0, 8, 0, 0, 0, ArenaBorderStyle.GROUND_LINE, 0xD7CCC8, 0.75f));
+        registerBuiltIn(new Profile("idas:labyrinth", "Labyrinth", ArenaShape.SQUARE, 0, 8, 0, 8, 0, 0, 0, ArenaBorderStyle.PLAIN_COLORED_BARRIER, 0xD7CCC8, 0.75f));
         registerBuiltIn(new Profile("idas:castle", "Castle", ArenaShape.RECTANGLE, 2, 10, 0, 10, 16, 0, 0, ArenaBorderStyle.WORLD_BORDER, 0x2979FF, 0.75f));
         registerBuiltIn(new Profile("idas:pillager_fortress", "Pillager Fortress", ArenaShape.RECTANGLE, 2, 10, 0, 10, 16, 0, 0, ArenaBorderStyle.WORLD_BORDER, 0x78909C, 0.75f));
         registerBuiltIn(new Profile("idas:tinkers_citadel", "Tinker's Citadel", ArenaShape.RECTANGLE, 2, 10, 0, 10, 14, 0, 0, ArenaBorderStyle.HEX_SHIELD, 0xFF6F00, 0.80f));
-        registerBuiltIn(new Profile("idas:tinkers_workshop", "Tinker's Workshop", ArenaShape.SQUARE, 2, 10, 0, 8, 8, 0, 0, ArenaBorderStyle.GROUND_LINE, 0xFFA000, 0.75f));
+        registerBuiltIn(new Profile("idas:tinkers_workshop", "Tinker's Workshop", ArenaShape.SQUARE, 2, 10, 0, 8, 8, 0, 0, ArenaBorderStyle.PLAIN_COLORED_BARRIER, 0xFFA000, 0.75f));
         registerBuiltIn(new Profile("idas:dread_citadel", "Dread Citadel", ArenaShape.SQUARE, 2, 10, 0, 10, 16, 0, 0, ArenaBorderStyle.PILLARS, 0x00B0FF, 0.80f));
         registerBuiltIn(new Profile("idas:iceandfire/dread_citadel", "Dread Citadel", ArenaShape.SQUARE, 2, 10, 0, 10, 16, 0, 0, ArenaBorderStyle.PILLARS, 0x00B0FF, 0.80f));
-        registerBuiltIn(new Profile("idas:ancient_mines", "Ancient Mines", ArenaShape.RECTANGLE, 0, 8, 0, 8, 0, 0, 0, ArenaBorderStyle.GROUND_LINE, 0xFFB300, 0.75f));
+        registerBuiltIn(new Profile("idas:ancient_mines", "Ancient Mines", ArenaShape.RECTANGLE, 0, 8, 0, 8, 0, 0, 0, ArenaBorderStyle.PLAIN_COLORED_BARRIER, 0xFFB300, 0.75f));
         registerBuiltIn(new Profile("idas:frozen_crypt", "Frozen Crypt", ArenaShape.SQUARE, 0, 8, 0, 8, 0, 0, 0, ArenaBorderStyle.HEX_SHIELD, 0x80D8FF, 0.80f));
         registerBuiltIn(new Profile("idas:haunted_manor", "Haunted Manor", ArenaShape.RECTANGLE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.WORLD_BORDER, 0xB388FF, 0.75f));
         registerBuiltIn(new Profile("idas:nexus", "Nexus", ArenaShape.SQUARE, 2, 10, 0, 10, 14, 0, 0, ArenaBorderStyle.HEX_SHIELD, 0x00E5FF, 0.85f));
@@ -142,7 +142,7 @@ public final class StructureArenaProfiles {
         registerBuiltIn(new Profile("idas:ruins_of_the_deep", "Ruins of the Deep", ArenaShape.RECTANGLE, 2, 10, 0, 10, 12, 0, 0, ArenaBorderStyle.HEX_SHIELD, 0x00BFA5, 0.80f));
 
         // Bosses' Rise (block_factorys_bosses)
-        registerBuiltIn(new Profile("block_factorys_bosses:sandworm_nest", "Sirok Sandworm Nest", ArenaShape.SQUARE, 2, 10, 0, 8, 10, 0, 0, ArenaBorderStyle.GROUND_LINE, 0xFFB74D, 0.75f));
+        registerBuiltIn(new Profile("block_factorys_bosses:sandworm_nest", "Sirok Sandworm Nest", ArenaShape.SQUARE, 2, 10, 0, 8, 10, 0, 0, ArenaBorderStyle.PLAIN_COLORED_BARRIER, 0xFFB74D, 0.75f));
         registerBuiltIn(new Profile("block_factorys_bosses:dragon_tower", "Ashlord Dragon Tower", ArenaShape.SQUARE, 0, 10, 0, 8, 20, 0, 0, ArenaBorderStyle.PILLARS, 0xFF3D00, 0.85f));
         registerBuiltIn(new Profile("block_factorys_bosses:underworld_arena", "Helvar Underworld Arena", ArenaShape.RECTANGLE, 2, 10, 0, 8, 12, 0, 0, ArenaBorderStyle.HYBRID, 0x00E5FF, 0.80f));
         registerBuiltIn(new Profile("block_factorys_bosses:yeti_hideout", "Skor Yeti Hideout", ArenaShape.SQUARE, 2, 10, 0, 8, 12, 0, 0, ArenaBorderStyle.HEX_SHIELD, 0x84FFFF, 0.80f));
@@ -222,6 +222,21 @@ public final class StructureArenaProfiles {
                 0,
                 ArenaBorderStyle.HEX_SHIELD,
                 0xEB6B34,
+                0.80f
+        ));
+        registerBuiltIn(new Profile(
+                "minecraft:desert_pyramid",
+                "Desert Temple",
+                ArenaShape.SQUARE,
+                2,
+                10,
+                0,
+                10,
+                12,
+                3,
+                3,
+                ArenaBorderStyle.DEFAULT,
+                0xFFC107,
                 0.80f
         ));
 

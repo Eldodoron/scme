@@ -15,8 +15,8 @@ public class HexTextureGeneratorTest {
 
     @Test
     public void generateHexShieldTexture() throws IOException {
-        int width = 128;
-        int height = 128;
+        int width = 256;
+        int height = 256;
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -26,16 +26,17 @@ public class HexTextureGeneratorTest {
         g.clearRect(0, 0, width, height);
 
         // Honeycomb parameters
-        // To tile seamlessly on 128x128:
-        // 4 columns, 4 rows of hexagonal cells
+        // To tile seamlessly toroidally on 256x256:
+        // 8 columns, 8 rows of hexagonal cells (even row count guarantees row 7 connects to row 0)
         float colWidth = 32.0f;
         float rowHeight = 32.0f;
 
-        // Draw hexagon edges across repeating grid (including wrap-around margins -1 to 5)
-        for (int col = -1; col <= 5; col++) {
-            for (int row = -1; row <= 5; row++) {
-                float cx = col * colWidth + (row % 2 == 1 ? colWidth / 2.0f : 0.0f);
-                float cy = row * (rowHeight * 0.75f);
+        // Draw hexagon edges across repeating grid with toroidal wrap margins
+        for (int col = -2; col <= 10; col++) {
+            for (int row = -2; row <= 10; row++) {
+                int rowParity = ((row % 2) + 2) % 2;
+                float cx = col * colWidth + (rowParity == 1 ? colWidth / 2.0f : 0.0f);
+                float cy = row * rowHeight;
 
                 float radius = 18.0f;
                 int[] xPoints = new int[6];
@@ -47,11 +48,11 @@ public class HexTextureGeneratorTest {
                 }
 
                 // Inner faint glow
-                g.setColor(new Color(255, 255, 255, 18));
+                g.setColor(new Color(255, 255, 255, 20));
                 g.fillPolygon(xPoints, yPoints, 6);
 
                 // Outer soft bloom
-                g.setColor(new Color(255, 255, 255, 70));
+                g.setColor(new Color(255, 255, 255, 75));
                 g.setStroke(new BasicStroke(4.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g.drawPolygon(xPoints, yPoints, 6);
 
@@ -69,7 +70,34 @@ public class HexTextureGeneratorTest {
         ImageIO.write(image, "PNG", outFile);
         org.junit.jupiter.api.Assertions.assertTrue(outFile.exists());
 
-        // Generate ground_line.png
+        // 2. Generate plain_barrier.png: Solid 16x16 pure white (#FFFFFF, alpha 255)
+        BufferedImage plainImg = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D pg = plainImg.createGraphics();
+        pg.setColor(new Color(255, 255, 255, 255));
+        pg.fillRect(0, 0, 16, 16);
+        pg.dispose();
+        File plainFile = new File(outDir, "plain_barrier.png");
+        ImageIO.write(plainImg, "PNG", plainFile);
+        org.junit.jupiter.api.Assertions.assertTrue(plainFile.exists());
+
+        // 3. Generate pillar.png: 64x64 vertical ribbon gradient (white center, soft transparent edges)
+        BufferedImage pillarImg = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D pig = pillarImg.createGraphics();
+        pig.setBackground(new Color(0, 0, 0, 0));
+        pig.clearRect(0, 0, 64, 64);
+        for (int y = 0; y < 64; y++) {
+            float dist = Math.abs(y - 31.5f) / 32.0f;
+            int alpha = (int) (Math.pow(1.0f - dist, 2.5) * 255.0f);
+            alpha = Math.max(0, Math.min(255, alpha));
+            pig.setColor(new Color(255, 255, 255, alpha));
+            pig.drawLine(0, y, 64, y);
+        }
+        pig.dispose();
+        File pillarFile = new File(outDir, "pillar.png");
+        ImageIO.write(pillarImg, "PNG", pillarFile);
+        org.junit.jupiter.api.Assertions.assertTrue(pillarFile.exists());
+
+        // 4. Generate ground_line.png for legacy compatibility
         BufferedImage lineImg = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
         Graphics2D lg = lineImg.createGraphics();
         lg.setBackground(new Color(0, 0, 0, 0));
