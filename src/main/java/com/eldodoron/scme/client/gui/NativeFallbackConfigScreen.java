@@ -1,0 +1,259 @@
+package com.eldodoron.Scme.client.gui;
+
+import com.eldodoron.Scme.client.ClientArenaState;
+import com.eldodoron.Scme.config.ConfigPersistenceManager;
+import com.eldodoron.Scme.config.ScmeConfig;
+import com.eldodoron.Scme.core.ArenaActivationMode;
+import com.eldodoron.Scme.core.ArenaDetector;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.List;
+
+/**
+ * Native fallback configuration screen shown when Cloth Config API is not installed.
+ * Provides basic configuration toggles and activation mode controls.
+ */
+public final class NativeFallbackConfigScreen extends Screen {
+
+    public static final String CLOTH_CONFIG_BANNER_TEXT =
+            "Install Cloth Config to unlock the full tabbed graphical menu with live sliders, instant search, and visual boss structure tuning!";
+
+    private final Screen parent;
+    private boolean enabled;
+    private ArenaActivationMode.Mode globalMode;
+    private boolean clearFog;
+    private boolean showHudBadge;
+    private boolean expandEntityTracking;
+    private boolean sendChatNotifications;
+    private boolean showTelemetryOverlay;
+    private boolean showOutlineOverlay;
+    private boolean enableCommands;
+    private boolean considerAllStructures;
+    private int minHorizontalSpanSum;
+    private com.eldodoron.Scme.core.ArenaBorderStyle borderStyle;
+    private double borderAlpha;
+
+    public NativeFallbackConfigScreen(Screen parent) {
+        super(Component.translatable("config.scme.title"));
+        this.parent = parent;
+        this.enabled = ArenaDetector.isModEnabled();
+        this.globalMode = ArenaActivationMode.getGlobalMode();
+        this.clearFog = !ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.EXPAND_FOG_AND_DEPTH_ENVELOPE.get();
+        this.showHudBadge = !ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.SHOW_HUD_INDICATOR.get();
+        this.expandEntityTracking = !ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.get();
+        this.sendChatNotifications = !ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.SEND_CHAT_NOTIFICATIONS.get();
+        this.showTelemetryOverlay = ClientArenaState.isDebugOverlayVisible();
+        this.showOutlineOverlay = ClientArenaState.isOutlineVisible();
+        this.enableCommands = ScmeConfig.COMMON_SPEC.isLoaded() && ScmeConfig.ENABLE_COMMANDS.get();
+        this.considerAllStructures = ScmeConfig.COMMON_SPEC.isLoaded() && ScmeConfig.CONSIDER_ALL_STRUCTURES.get();
+        this.minHorizontalSpanSum = ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.get() : 100;
+        this.borderStyle = com.eldodoron.Scme.core.ArenaBorderStyle.fromString(
+                ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.GLOBAL_BORDER_STYLE.get() : "BARRIER",
+                com.eldodoron.Scme.core.ArenaBorderStyle.BARRIER
+        );
+        this.borderAlpha = ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.GLOBAL_BORDER_ALPHA.get() : 0.8;
+    }
+
+    @Override
+    protected void init() {
+        int centerX = this.width / 2;
+        int startY = 54;
+        int buttonWidth = 300;
+        int halfWidth = 148;
+        int buttonHeight = 20;
+        int spacing = 23;
+
+        this.addRenderableWidget(CycleButton.onOffBuilder(this.enabled)
+                .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.general.enabled.tooltip")))
+                .create(centerX - buttonWidth / 2, startY, buttonWidth, buttonHeight,
+                        Component.translatable("config.scme.general.enabled"),
+                        (btn, val) -> this.enabled = val));
+
+        this.addRenderableWidget(CycleButton.builder((ArenaActivationMode.Mode m) -> Component.literal(m.displayName()))
+                .withValues(List.of(
+                        ArenaActivationMode.Mode.ALWAYS_ON_ENTER,
+                        ArenaActivationMode.Mode.DISABLED,
+                        ArenaActivationMode.Mode.BOSS_ONLY
+                ))
+                .withInitialValue(this.globalMode)
+                .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.general.activation_mode.tooltip")))
+                .create(centerX - buttonWidth / 2, startY + spacing, buttonWidth, buttonHeight,
+                        Component.translatable("config.scme.general.activation_mode"),
+                        (btn, val) -> this.globalMode = val));
+
+        this.addRenderableWidget(CycleButton.onOffBuilder(this.clearFog)
+                .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.general.clear_fog.tooltip")))
+                .create(centerX - buttonWidth / 2, startY + spacing * 2, halfWidth, buttonHeight,
+                        Component.translatable("config.scme.general.clear_fog"),
+                        (btn, val) -> this.clearFog = val));
+
+        this.addRenderableWidget(CycleButton.onOffBuilder(this.showHudBadge)
+                .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.debug.show_hud.tooltip")))
+                .create(centerX - buttonWidth / 2 + halfWidth + 4, startY + spacing * 2, halfWidth, buttonHeight,
+                        Component.translatable("config.scme.debug.show_hud"),
+                        (btn, val) -> this.showHudBadge = val));
+
+        this.addRenderableWidget(CycleButton.onOffBuilder(this.expandEntityTracking)
+                .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.debug.entity_tracking.tooltip")))
+                .create(centerX - buttonWidth / 2, startY + spacing * 3, halfWidth, buttonHeight,
+                        Component.translatable("config.scme.debug.entity_tracking"),
+                        (btn, val) -> this.expandEntityTracking = val));
+
+        this.addRenderableWidget(CycleButton.onOffBuilder(this.sendChatNotifications)
+                .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.debug.chat_notifications.tooltip")))
+                .create(centerX - buttonWidth / 2 + halfWidth + 4, startY + spacing * 3, halfWidth, buttonHeight,
+                        Component.translatable("config.scme.debug.chat_notifications"),
+                        (btn, val) -> this.sendChatNotifications = val));
+
+        this.addRenderableWidget(CycleButton.onOffBuilder(this.showTelemetryOverlay)
+                .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.debug.telemetry_overlay.tooltip")))
+                .create(centerX - buttonWidth / 2, startY + spacing * 4, halfWidth, buttonHeight,
+                        Component.translatable("config.scme.debug.telemetry_overlay"),
+                        (btn, val) -> this.showTelemetryOverlay = val));
+
+        this.addRenderableWidget(CycleButton.onOffBuilder(this.showOutlineOverlay)
+                .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.debug.outline_overlay.tooltip")))
+                .create(centerX - buttonWidth / 2 + halfWidth + 4, startY + spacing * 4, halfWidth, buttonHeight,
+                        Component.translatable("config.scme.debug.outline_overlay"),
+                        (btn, val) -> this.showOutlineOverlay = val));
+
+        this.addRenderableWidget(CycleButton.onOffBuilder(this.enableCommands)
+                .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.debug.enable_commands.tooltip")))
+                .create(centerX - buttonWidth / 2, startY + spacing * 5, halfWidth, buttonHeight,
+                        Component.translatable("config.scme.debug.enable_commands"),
+                        (btn, val) -> this.enableCommands = val));
+
+        this.addRenderableWidget(CycleButton.onOffBuilder(this.considerAllStructures)
+                .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.general.consider_all_structures.tooltip")))
+                .create(centerX - buttonWidth / 2 + halfWidth + 4, startY + spacing * 5, halfWidth, buttonHeight,
+                        Component.translatable("config.scme.general.consider_all_structures.short"),
+                        (btn, val) -> this.considerAllStructures = val));
+
+        java.util.List<Integer> spanValues = new java.util.ArrayList<>(java.util.List.of(0, 32, 50, 75, 100, 125, 150, 200));
+        if (!spanValues.contains(this.minHorizontalSpanSum)) {
+            spanValues.add(this.minHorizontalSpanSum);
+            java.util.Collections.sort(spanValues);
+        }
+        this.addRenderableWidget(CycleButton.builder((Integer val) -> val == 0
+                        ? Component.translatable("config.scme.general.min_horizontal_span_sum.disabled_short")
+                        : Component.literal(val + "m (X+Z)"))
+                .withValues(spanValues)
+                .withInitialValue(this.minHorizontalSpanSum)
+                .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.general.min_horizontal_span_sum.tooltip")))
+                .create(centerX - buttonWidth / 2, startY + spacing * 6, buttonWidth, buttonHeight,
+                        Component.translatable("config.scme.general.min_horizontal_span_sum"),
+                        (btn, val) -> this.minHorizontalSpanSum = val));
+
+        this.addRenderableWidget(CycleButton.builder((com.eldodoron.Scme.core.ArenaBorderStyle s) -> Component.literal(s.displayName()))
+                .withValues(List.of(
+                        com.eldodoron.Scme.core.ArenaBorderStyle.BARRIER,
+                        com.eldodoron.Scme.core.ArenaBorderStyle.HEX_SHIELD,
+                        com.eldodoron.Scme.core.ArenaBorderStyle.GROUND_LINE,
+                        com.eldodoron.Scme.core.ArenaBorderStyle.PILLARS,
+                        com.eldodoron.Scme.core.ArenaBorderStyle.HYBRID,
+                        com.eldodoron.Scme.core.ArenaBorderStyle.OFF
+                ))
+                .withInitialValue(this.borderStyle == com.eldodoron.Scme.core.ArenaBorderStyle.DEFAULT ? com.eldodoron.Scme.core.ArenaBorderStyle.BARRIER : this.borderStyle)
+                .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.borders.global_style.tooltip")))
+                .create(centerX - buttonWidth / 2, startY + spacing * 7, halfWidth, buttonHeight,
+                        Component.translatable("config.scme.borders.global_style.short"),
+                        (btn, val) -> this.borderStyle = val));
+
+        this.addRenderableWidget(CycleButton.builder((Double val) -> Component.literal((int) Math.round(val * 100) + "%"))
+                .withValues(List.of(0.2, 0.4, 0.6, 0.8, 1.0))
+                .withInitialValue(Math.round(this.borderAlpha * 5.0) / 5.0)
+                .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.borders.global_alpha.tooltip")))
+                .create(centerX - buttonWidth / 2 + halfWidth + 4, startY + spacing * 7, halfWidth, buttonHeight,
+                        Component.translatable("config.scme.borders.global_alpha"),
+                        (btn, val) -> this.borderAlpha = val));
+
+        int bottomY = this.height - 28;
+        this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, btn -> this.onClose())
+                .bounds(centerX - 142, bottomY, 138, 20)
+                .build());
+
+        this.addRenderableWidget(Button.builder(Component.translatable("config.scme.save_and_quit"), btn -> {
+                    this.saveChanges();
+                    this.onClose();
+                })
+                .bounds(centerX + 4, bottomY, 138, 20)
+                .build());
+    }
+
+    private void saveChanges() {
+        ClientArenaState.setHudVisible(this.showHudBadge);
+        ClientArenaState.setDebugOverlayVisible(this.showTelemetryOverlay);
+        ClientArenaState.setOutlineVisible(this.showOutlineOverlay);
+        ConfigPersistenceManager.saveGlobalMode(this.globalMode);
+
+        if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+            ScmeConfig.ENABLED.set(this.enabled);
+            ScmeConfig.EXPAND_FOG_AND_DEPTH_ENVELOPE.set(this.clearFog);
+            ScmeConfig.SHOW_HUD_INDICATOR.set(this.showHudBadge);
+            ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.set(this.expandEntityTracking);
+            ScmeConfig.SEND_CHAT_NOTIFICATIONS.set(this.sendChatNotifications);
+            ScmeConfig.ENABLE_COMMANDS.set(this.enableCommands);
+            ScmeConfig.CONSIDER_ALL_STRUCTURES.set(this.considerAllStructures);
+            ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.set(this.minHorizontalSpanSum);
+            ScmeConfig.GLOBAL_BORDER_STYLE.set(this.borderStyle.id());
+            ScmeConfig.GLOBAL_BORDER_ALPHA.set(this.borderAlpha);
+            ScmeConfig.COMMON_SPEC.save();
+        }
+
+        ArenaDetector.reloadConfigArenas();
+        refreshLocalServerPlayers();
+    }
+
+    private static void refreshLocalServerPlayers() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getSingleplayerServer() != null) {
+            mc.getSingleplayerServer().execute(() -> {
+                for (ServerPlayer player : mc.getSingleplayerServer().getPlayerList().getPlayers()) {
+                    player.serverLevel().getChunkSource().chunkMap.move(player);
+                }
+                com.eldodoron.Scme.command.ArenaLockCommand.refreshCommandTreeForAll(mc.getSingleplayerServer());
+            });
+        }
+        if (mc != null && mc.levelRenderer != null) {
+            mc.levelRenderer.needsUpdate();
+        }
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+
+        graphics.drawCenteredString(this.font, this.title, this.width / 2, 12, 0xFFFFD700);
+
+        int bannerWidth = Math.min(this.width - 24, 460);
+        int bannerX = (this.width - bannerWidth) / 2;
+        int bannerY = 26;
+        int bannerHeight = 24;
+        graphics.fill(bannerX, bannerY, bannerX + bannerWidth, bannerY + bannerHeight, 0xCC1C1808);
+        graphics.renderOutline(bannerX, bannerY, bannerWidth, bannerHeight, 0xFFFFAA00);
+
+        Component bannerComp = Component.literal(CLOTH_CONFIG_BANNER_TEXT).withStyle(ChatFormatting.GOLD);
+        var wrapped = this.font.split(bannerComp, bannerWidth - 12);
+        int textY = bannerY + (bannerHeight - wrapped.size() * this.font.lineHeight) / 2;
+        for (var line : wrapped) {
+            graphics.drawCenteredString(this.font, line, this.width / 2, textY, 0xFFFFD700);
+            textY += this.font.lineHeight;
+        }
+    }
+
+    @Override
+    public void onClose() {
+        if (this.minecraft != null) {
+            this.minecraft.setScreen(this.parent);
+        }
+    }
+}

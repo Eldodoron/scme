@@ -1,0 +1,22 @@
+{
+  "required": false,
+  "package": "com.chunksending.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "chunksending.refmap.json",
+  "plugin": "com.chunksending.mixin.MixinConfig",
+  "mixins": [
+    "PlayerChunkSenderMixin",
+    "cache.ChunkAccessPacketCacheMixin",
+    "cache.ChunkHolderPacketCacheMixin",
+    "cache.ChunkMapPacketCacheMixin",
+    "cache.LevelChunkPacketCacheMixin",
+    "cache.PlayerChunkSenderPacketCacheMixin",
+    "map.ServerEntityMapMixin"
+  ],
+  "client": [
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "minVersion": "0.8"
+}

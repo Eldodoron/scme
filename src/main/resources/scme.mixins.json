@@ -1,0 +1,28 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.eldodoron.Scme.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "scme.mixins.refmap.json",
+  "mixins": [
+    "server.ChunkMapMixin",
+    "server.ChunkTrackingViewMixin",
+    "server.DistanceManagerAccessor",
+    "server.PlayerChunkSenderMixin",
+    "server.TrackedEntityMixin"
+  ],
+  "client": [
+    "client.ClientChunkCacheMixin",
+    "client.FogRendererMixin",
+    "client.GameRendererMixin",
+    "client.LevelRendererMixin",
+    "client.SectionOcclusionGraphMixin",
+    "client.ViewAreaAccessor",
+    "client.ViewAreaMixin",
+    "client.sodium.SodiumOcclusionCullerMixin",
+    "client.sodium.SodiumRenderSectionManagerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
