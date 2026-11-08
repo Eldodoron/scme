@@ -1,7 +1,20 @@
 @echo off
 title Spatial Chunk Management Engine (SCME) 2.0.0-beta.1 - NeoForge 1.21.1
 color 0B
-cd /d "%~dp0"
+
+:: Ensure we run from the scme repository directory
+if exist "%~dp0gradlew.bat" (
+    cd /d "%~dp0"
+) else (
+    cd /d "c:\Users\chris\Documents\GitHub\scme"
+)
+
+if not exist "gradlew.bat" (
+    echo [ERROR] gradlew.bat was not found in "%CD%".
+    echo Please ensure the project directory is intact at c:\Users\chris\Documents\GitHub\scme.
+    pause
+    exit /b 1
+)
 
 echo ============================================================================
 echo   SPATIAL CHUNK MANAGEMENT ENGINE (SCME) 2.0.0-beta.1 - NEOFORGE 1.21.1
