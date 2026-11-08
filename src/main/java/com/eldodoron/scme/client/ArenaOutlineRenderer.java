@@ -96,13 +96,13 @@ public final class ArenaOutlineRenderer {
         );
 
         // 3. 🟨 Locked Chunk Grid (Yellow: 1.0, 0.85, 0.1, 0.25)
-        renderChunkGrid(poseStack, consumer, zone, enterYMin, enterYMax);
+        renderChunkGrid(poseStack, consumer, zone, exitYMin, exitYMax);
 
         // 4. 🟪 Structure & Arena Center Marker (Magenta: 1.0, 0.15, 0.9, 1.0)
         double midY = zone.hasBoundedVerticalRange()
-                ? (enterYMin + enterYMax) / 2.0
-                : Math.clamp(mc.player.getY(), enterYMin + 2.0, enterYMax - 2.0);
-        renderCenterIndicator(poseStack, consumer, cx, cz, enterYMin, enterYMax, midY, 1.0F, 0.15F, 0.9F, 1.0F);
+                ? (exitYMin + exitYMax) / 2.0
+                : Math.clamp(mc.player.getY(), exitYMin + 2.0, exitYMax - 2.0);
+        renderCenterIndicator(poseStack, consumer, cx, cz, exitYMin, exitYMax, midY, 1.0F, 0.15F, 0.9F, 1.0F);
     }
 
     private static void renderShapeOutline(
