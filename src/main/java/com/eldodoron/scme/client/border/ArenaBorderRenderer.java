@@ -22,10 +22,16 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  * <p>
  * Key performance & visual guarantees:
  * <ul>
- *     <li><b>Independence from Minecraft Fog:</b> Rendered at {@code AFTER_TRANSLUCENT_BLOCKS} via pure world geometry. Never alters Minecraft fog bounds, ensuring 100% compatibility with Distant Horizons, Iris, and Sodium.</li>
- *     <li><b>Dynamic Proximity Distance:</b> Scales with 5% of arena diameter (clamped to min 8 blocks, configurable). Early returns with 0 draw calls and 0 vertices when the player is away from the perimeter.</li>
- *     <li><b>Local Segment Culling:</b> Only generates geometry for the boundary segment near the player (±24 blocks arc/line), never the full 360° perimeter.</li>
- *     <li><b>Eye-Level Height Windowing:</b> Only renders the vertical window around the player eye level (±6 blocks).</li>
+ *     <li><b>Rendered in {@code AFTER_WEATHER}:</b> Guaranteed to render in front of clouds and weather
+ *     without being clipped by the cloud render pass. Perfectly aligned with vanilla's WorldBorder pass.</li>
+ *     <li><b>Independence from Minecraft Fog:</b> Rendered via pure world geometry. Never alters Minecraft fog bounds,
+ *     ensuring 100% compatibility with Distant Horizons, Iris, and Sodium.</li>
+ *     <li><b>Full Vertical Y Coverage:</b> Fully encloses underground dungeons from floor to ceiling, and extends
+ *     generously from terrain into the sky in open surface structures without being artificially truncated to a short band.</li>
+ *     <li><b>Dynamic Proximity Distance:</b> Scales with 5% of arena diameter (clamped to min 8 blocks, configurable).
+ *     Early returns with 0 draw calls and 0 vertices when the player is away from the perimeter.</li>
+ *     <li><b>Local Segment Culling:</b> Only generates geometry for the boundary segment near the player (±24 blocks arc/line),
+ *     never the full 360° perimeter.</li>
  *     <li><b>Zero GC Allocations:</b> Stack primitives only in the live render loop.</li>
  *     <li><b>depthMask(false):</b> Prevents z-fighting and shaderpack shadow buffer corruption.</li>
  * </ul>
@@ -40,7 +46,8 @@ public final class ArenaBorderRenderer {
     }
 
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+        // AFTER_WEATHER executes after clouds and weather, matching vanilla renderWorldBorder()
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
             return;
         }
 
@@ -111,20 +118,25 @@ public final class ArenaBorderRenderer {
         float green = ((baseColor >> 8) & 0xFF) / 255.0f;
         float blue = (baseColor & 0xFF) / 255.0f;
 
-        // 4. Height windowing around player eye level (±6 blocks)
-        double minY = py - 6.0;
-        double maxY = py + 6.0;
+        double feetY = mc.player.getY();
+
+        // 4. Full vertical height coverage
+        double minY;
+        double maxY;
         if (zone.hasBoundedVerticalRange()) {
-            double zoneMinY = zone.minBlockY() <= -500 ? mc.level.getMinBuildHeight() : zone.minBlockY();
-            double zoneMaxY = zone.maxBlockY() >= 500 ? mc.level.getMaxBuildHeight() : (zone.maxBlockY() + 1.0);
-            minY = Math.clamp(minY, zoneMinY, zoneMaxY);
-            maxY = Math.clamp(maxY, zoneMinY, zoneMaxY);
+            minY = zone.minBlockY() <= -500 ? (double) mc.level.getMinBuildHeight() : (double) zone.minBlockY();
+            maxY = zone.maxBlockY() >= 500 ? (double) mc.level.getMaxBuildHeight() : (double) (zone.maxBlockY() + 1.0);
+        } else {
+            // Outdoor / open-sky arenas: cover from ground below to well into the sky
+            minY = Math.max((double) mc.level.getMinBuildHeight(), feetY - 64.0);
+            maxY = Math.min((double) mc.level.getMaxBuildHeight(), feetY + 128.0);
         }
         if (maxY <= minY + 0.1) {
             return;
         }
 
-        double feetY = mc.player.getY();
+        double pillarMinY = Math.max((double) mc.level.getMinBuildHeight(), feetY - 32.0);
+        double pillarMaxY = Math.min((double) mc.level.getMaxBuildHeight(), 320.0);
 
         // 5. Render boundary geometry
         PoseStack poseStack = event.getPoseStack();
@@ -133,7 +145,7 @@ public final class ArenaBorderRenderer {
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
 
-        renderBorderGeometry(poseStack, bufferSource, zone, style, px, py, pz, feetY, cx, cz, rx, rz, minY, maxY, red, green, blue, alpha);
+        renderBorderGeometry(poseStack, bufferSource, zone, style, px, py, pz, feetY, cx, cz, rx, rz, minY, maxY, pillarMinY, pillarMaxY, red, green, blue, alpha);
 
         poseStack.popPose();
     }
@@ -163,7 +175,6 @@ public final class ArenaBorderRenderer {
                 yield Math.min(rx - dx, rz - dz);
             }
             case DIAMOND -> {
-                // Edge connecting (rx, 0) and (0, rx) in positive quadrant
                 double t = Math.clamp(0.5 + (dz - dx) / (2.0 * rx), 0.0, 1.0);
                 double qx = rx * (1.0 - t);
                 double qz = rx * t;
@@ -182,11 +193,11 @@ public final class ArenaBorderRenderer {
     private static ArenaBorderStyle getGlobalStyle() {
         if (ScmeConfig.COMMON_SPEC.isLoaded()) {
             try {
-                return ArenaBorderStyle.fromString(ScmeConfig.GLOBAL_BORDER_STYLE.get(), ArenaBorderStyle.BARRIER);
+                return ArenaBorderStyle.fromString(ScmeConfig.GLOBAL_BORDER_STYLE.get(), ArenaBorderStyle.WORLD_BORDER);
             } catch (Exception ignored) {
             }
         }
-        return ArenaBorderStyle.BARRIER;
+        return ArenaBorderStyle.WORLD_BORDER;
     }
 
     private static int resolveBorderColor(StructureArenaProfiles.Profile profile) {
@@ -199,11 +210,11 @@ public final class ArenaBorderRenderer {
     private static int getGlobalColor() {
         if (ScmeConfig.COMMON_SPEC.isLoaded()) {
             try {
-                return ArenaBorderColorHelper.parseColor(ScmeConfig.GLOBAL_BORDER_COLOR.get(), 0xFFFFFF);
+                return ArenaBorderColorHelper.parseColor(ScmeConfig.GLOBAL_BORDER_COLOR.get(), 0x3399FF);
             } catch (Exception ignored) {
             }
         }
-        return 0xFFFFFF;
+        return 0x3399FF;
     }
 
     private static int getGlobalHueShift() {
@@ -243,6 +254,7 @@ public final class ArenaBorderRenderer {
             double cx, double cz,
             double rx, double rz,
             double minY, double maxY,
+            double pillarMinY, double pillarMaxY,
             float r, float g, float b, float a
     ) {
         PoseStack.Pose entry = poseStack.last();
@@ -251,22 +263,34 @@ public final class ArenaBorderRenderer {
         FogRenderer.setupNoFog();
 
         try {
-            if (style == ArenaBorderStyle.BARRIER || style == ArenaBorderStyle.HYBRID) {
-                RenderType barrierRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.BARRIER_TEXTURE);
-                VertexConsumer consumer = bufferSource.getBuffer(barrierRt);
+            // 1. World Border (Blue animated diagonal forcefield)
+            if (style == ArenaBorderStyle.WORLD_BORDER || style == ArenaBorderStyle.HYBRID) {
+                RenderType borderRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.WORLD_BORDER_TEXTURE);
+                VertexConsumer consumer = bufferSource.getBuffer(borderRt);
                 double wallMinY = style == ArenaBorderStyle.HYBRID ? Math.min(maxY - 0.2, feetY + 0.5) : minY;
-                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, wallMinY, maxY, r, g, b, a, 2.0, 2.0, true);
+                float animOffset = (float) ((System.currentTimeMillis() % 6000L) / 6000.0);
+                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, wallMinY, maxY, r, g, b, a, 2.0, 2.0, true, animOffset);
+                bufferSource.endBatch(borderRt);
+            }
+
+            // 2. Barrier Icons (Authentic Minecraft Red 🚫)
+            if (style == ArenaBorderStyle.BARRIER_ICONS) {
+                RenderType barrierRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.BARRIER_ICONS_TEXTURE);
+                VertexConsumer consumer = bufferSource.getBuffer(barrierRt);
+                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, 2.0, 2.0, true, 0.0f);
                 bufferSource.endBatch(barrierRt);
             }
 
+            // 3. Hex Shield (Pulsing high-tech lattice)
             if (style == ArenaBorderStyle.HEX_SHIELD) {
                 RenderType hexRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.HEX_SHIELD_TEXTURE);
                 VertexConsumer consumer = bufferSource.getBuffer(hexRt);
                 float pulse = 0.88f + 0.12f * (float) Math.sin((System.currentTimeMillis() % 6283) * 0.003);
-                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a * pulse, 3.0, 3.0, true);
+                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a * pulse, 3.0, 3.0, true, 0.0f);
                 bufferSource.endBatch(hexRt);
             }
 
+            // 4. Ground Line (Floor perimeter glow)
             if (style == ArenaBorderStyle.GROUND_LINE || style == ArenaBorderStyle.HYBRID) {
                 RenderType lineRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.GROUND_LINE_TEXTURE);
                 VertexConsumer consumer = bufferSource.getBuffer(lineRt);
@@ -278,14 +302,15 @@ public final class ArenaBorderRenderer {
                     lineMinY = Math.clamp(lineMinY, zoneMinY, zoneMaxY);
                     lineMaxY = Math.clamp(lineMaxY, zoneMinY, zoneMaxY);
                 }
-                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, lineMinY, lineMaxY, r, g, b, a, 2.0, 1.0, false);
+                emitSegmentQuads(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, lineMinY, lineMaxY, r, g, b, a, 2.0, 1.0, false, 0.0f);
                 bufferSource.endBatch(lineRt);
             }
 
+            // 5. Pillars (Vertical Light Ribbons)
             if (style == ArenaBorderStyle.PILLARS) {
                 RenderType pillarRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.GROUND_LINE_TEXTURE);
                 VertexConsumer consumer = bufferSource.getBuffer(pillarRt);
-                emitPillars(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a);
+                emitPillars(consumer, entry, zone.shape(), px, pz, cx, cz, rx, rz, pillarMinY, pillarMaxY, r, g, b, a);
                 bufferSource.endBatch(pillarRt);
             }
         } finally {
@@ -303,12 +328,13 @@ public final class ArenaBorderRenderer {
             double minY, double maxY,
             float r, float g, float b, float a,
             double uTileScale, double vTileScale,
-            boolean isWall
+            boolean isWall,
+            float animOffset
     ) {
         switch (shape) {
-            case CIRCLE -> emitCircleSegmentQuads(consumer, entry, px, pz, cx, cz, rx, minY, maxY, r, g, b, a, uTileScale, vTileScale, isWall);
-            case SQUARE, RECTANGLE -> emitRectSegmentQuads(consumer, entry, px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, uTileScale, vTileScale, isWall);
-            case DIAMOND -> emitDiamondSegmentQuads(consumer, entry, px, pz, cx, cz, rx, minY, maxY, r, g, b, a, uTileScale, vTileScale, isWall);
+            case CIRCLE -> emitCircleSegmentQuads(consumer, entry, px, pz, cx, cz, rx, minY, maxY, r, g, b, a, uTileScale, vTileScale, isWall, animOffset);
+            case SQUARE, RECTANGLE -> emitRectSegmentQuads(consumer, entry, px, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, uTileScale, vTileScale, isWall, animOffset);
+            case DIAMOND -> emitDiamondSegmentQuads(consumer, entry, px, pz, cx, cz, rx, minY, maxY, r, g, b, a, uTileScale, vTileScale, isWall, animOffset);
         }
     }
 
@@ -319,7 +345,8 @@ public final class ArenaBorderRenderer {
             double minY, double maxY,
             float r, float g, float b, float a,
             double uTileScale, double vTileScale,
-            boolean isWall
+            boolean isWall,
+            float animOffset
     ) {
         double centerAngle = Math.atan2(pz - cz, px - cx);
         double halfAngle = Math.min(Math.PI, LOCAL_CULL_DISTANCE / radius);
@@ -328,8 +355,8 @@ public final class ArenaBorderRenderer {
 
         float fMinY = (float) minY;
         float fMaxY = (float) maxY;
-        float v1 = isWall ? (float) (minY / vTileScale) : 0.0f;
-        float v2 = isWall ? (float) (maxY / vTileScale) : 1.0f;
+        float v1 = isWall ? (float) (minY / vTileScale) + animOffset : 0.0f;
+        float v2 = isWall ? (float) (maxY / vTileScale) + animOffset : 1.0f;
 
         for (int i = 0; i < numSegments; i++) {
             double a1 = (centerAngle - halfAngle) + i * angleStep;
@@ -339,8 +366,8 @@ public final class ArenaBorderRenderer {
             float x2 = (float) (cx + Math.cos(a2) * radius);
             float z2 = (float) (cz + Math.sin(a2) * radius);
 
-            float u1 = (float) ((radius * a1) / uTileScale);
-            float u2 = (float) ((radius * a2) / uTileScale);
+            float u1 = (float) ((radius * a1) / uTileScale) - animOffset;
+            float u2 = (float) ((radius * a2) / uTileScale) - animOffset;
 
             emitQuad(consumer, entry, x1, fMinY, z1, x2, fMinY, z2, x2, fMaxY, z2, x1, fMaxY, z1, u1, u2, v1, v2, r, g, b, a);
         }
@@ -354,19 +381,20 @@ public final class ArenaBorderRenderer {
             double minY, double maxY,
             float r, float g, float b, float a,
             double uTileScale, double vTileScale,
-            boolean isWall
+            boolean isWall,
+            float animOffset
     ) {
         float fMinY = (float) minY;
         float fMaxY = (float) maxY;
-        float v1 = isWall ? (float) (minY / vTileScale) : 0.0f;
-        float v2 = isWall ? (float) (maxY / vTileScale) : 1.0f;
+        float v1 = isWall ? (float) (minY / vTileScale) + animOffset : 0.0f;
+        float v2 = isWall ? (float) (maxY / vTileScale) + animOffset : 1.0f;
 
         // North Wall: Z = cz - rz
         if (Math.abs(pz - (cz - rz)) <= LOCAL_CULL_DISTANCE + 4.0) {
             double startX = Math.max(cx - rx, px - LOCAL_CULL_DISTANCE);
             double endX = Math.min(cx + rx, px + LOCAL_CULL_DISTANCE);
             if (startX < endX) {
-                emitLinearWall(consumer, entry, startX, cz - rz, endX, cz - rz, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale);
+                emitLinearWall(consumer, entry, startX, cz - rz, endX, cz - rz, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale, animOffset);
             }
         }
 
@@ -375,7 +403,7 @@ public final class ArenaBorderRenderer {
             double startX = Math.max(cx - rx, px - LOCAL_CULL_DISTANCE);
             double endX = Math.min(cx + rx, px + LOCAL_CULL_DISTANCE);
             if (startX < endX) {
-                emitLinearWall(consumer, entry, startX, cz + rz, endX, cz + rz, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale);
+                emitLinearWall(consumer, entry, startX, cz + rz, endX, cz + rz, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale, animOffset);
             }
         }
 
@@ -384,7 +412,7 @@ public final class ArenaBorderRenderer {
             double startZ = Math.max(cz - rz, pz - LOCAL_CULL_DISTANCE);
             double endZ = Math.min(cz + rz, pz + LOCAL_CULL_DISTANCE);
             if (startZ < endZ) {
-                emitLinearWall(consumer, entry, cx - rx, startZ, cx - rx, endZ, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale);
+                emitLinearWall(consumer, entry, cx - rx, startZ, cx - rx, endZ, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale, animOffset);
             }
         }
 
@@ -393,7 +421,7 @@ public final class ArenaBorderRenderer {
             double startZ = Math.max(cz - rz, pz - LOCAL_CULL_DISTANCE);
             double endZ = Math.min(cz + rz, pz + LOCAL_CULL_DISTANCE);
             if (startZ < endZ) {
-                emitLinearWall(consumer, entry, cx + rx, startZ, cx + rx, endZ, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale);
+                emitLinearWall(consumer, entry, cx + rx, startZ, cx + rx, endZ, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale, animOffset);
             }
         }
     }
@@ -405,12 +433,13 @@ public final class ArenaBorderRenderer {
             double minY, double maxY,
             float r, float g, float b, float a,
             double uTileScale, double vTileScale,
-            boolean isWall
+            boolean isWall,
+            float animOffset
     ) {
         float fMinY = (float) minY;
         float fMaxY = (float) maxY;
-        float v1 = isWall ? (float) (minY / vTileScale) : 0.0f;
-        float v2 = isWall ? (float) (maxY / vTileScale) : 1.0f;
+        float v1 = isWall ? (float) (minY / vTileScale) + animOffset : 0.0f;
+        float v2 = isWall ? (float) (maxY / vTileScale) + animOffset : 1.0f;
 
         double[][] diamondCorners = new double[][]{
                 {cx, cz - radius},
@@ -428,13 +457,12 @@ public final class ArenaBorderRenderer {
             double segLen = Math.hypot(segDx, segDz);
             if (segLen < 1e-4) continue;
 
-            // Project player onto segment
             double t = ((px - p1[0]) * segDx + (pz - p1[1]) * segDz) / (segLen * segLen);
             double projX = p1[0] + Math.clamp(t, 0.0, 1.0) * segDx;
             double projZ = p1[1] + Math.clamp(t, 0.0, 1.0) * segDz;
-            double distToSegment = Math.hypot(px - projX, pz - projZ);
+            double distToSeg = Math.hypot(px - projX, pz - projZ);
 
-            if (distToSegment <= LOCAL_CULL_DISTANCE + 4.0) {
+            if (distToSeg <= LOCAL_CULL_DISTANCE + 4.0) {
                 double tMin = Math.clamp(t - LOCAL_CULL_DISTANCE / segLen, 0.0, 1.0);
                 double tMax = Math.clamp(t + LOCAL_CULL_DISTANCE / segLen, 0.0, 1.0);
                 if (tMax > tMin) {
@@ -442,7 +470,7 @@ public final class ArenaBorderRenderer {
                     double sz = p1[1] + tMin * segDz;
                     double ex = p1[0] + tMax * segDx;
                     double ez = p1[1] + tMax * segDz;
-                    emitLinearWall(consumer, entry, sx, sz, ex, ez, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale);
+                    emitLinearWall(consumer, entry, sx, sz, ex, ez, fMinY, fMaxY, v1, v2, r, g, b, a, uTileScale, animOffset);
                 }
             }
         }
@@ -454,7 +482,8 @@ public final class ArenaBorderRenderer {
             float fMinY, float fMaxY,
             float v1, float v2,
             float r, float g, float b, float a,
-            double uTileScale
+            double uTileScale,
+            float animOffset
     ) {
         double dx = x2 - x1;
         double dz = z2 - z1;
@@ -471,8 +500,8 @@ public final class ArenaBorderRenderer {
             double ex = x1 + dx * ((i + 1) * stepFrac);
             double ez = z1 + dz * ((i + 1) * stepFrac);
 
-            float u1 = (float) ((isXMajor ? sx : sz) / uTileScale);
-            float u2 = (float) ((isXMajor ? ex : ez) / uTileScale);
+            float u1 = (float) ((isXMajor ? sx : sz) / uTileScale) - animOffset;
+            float u2 = (float) ((isXMajor ? ex : ez) / uTileScale) - animOffset;
 
             emitQuad(consumer, entry, (float) sx, fMinY, (float) sz, (float) ex, fMinY, (float) ez,
                     (float) ex, fMaxY, (float) ez, (float) sx, fMaxY, (float) sz, u1, u2, v1, v2, r, g, b, a);

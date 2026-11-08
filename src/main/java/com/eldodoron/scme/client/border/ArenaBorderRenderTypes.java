@@ -19,8 +19,10 @@ public abstract class ArenaBorderRenderTypes extends RenderType {
 
     private static final Map<ResourceLocation, RenderType> CACHED_TYPES = new ConcurrentHashMap<>();
 
-    public static final ResourceLocation BARRIER_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("minecraft", "textures/item/barrier.png");
+    public static final ResourceLocation WORLD_BORDER_TEXTURE =
+            ResourceLocation.withDefaultNamespace("textures/misc/forcefield.png");
+    public static final ResourceLocation BARRIER_ICONS_TEXTURE =
+            ResourceLocation.withDefaultNamespace("textures/item/barrier.png");
     public static final ResourceLocation HEX_SHIELD_TEXTURE =
             ResourceLocation.fromNamespaceAndPath("scme", "textures/environment/hex_shield.png");
     public static final ResourceLocation GROUND_LINE_TEXTURE =
@@ -43,7 +45,7 @@ public abstract class ArenaBorderRenderTypes extends RenderType {
                 false,
                 true,
                 RenderType.CompositeState.builder()
-                        .setShaderState(RENDERTYPE_TRANSLUCENT_MOVING_BLOCK_SHADER)
+                        .setShaderState(POSITION_COLOR_TEX_LIGHTMAP_SHADER)
                         .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
                         .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                         .setCullState(NO_CULL)

@@ -1603,13 +1603,15 @@ class ArenaZoneTest {
     void testArenaBordersAndForcefieldsConfigurationAndMath() {
         // 1. ArenaBorderStyle enum parsing
         assertEquals(ArenaBorderStyle.DEFAULT, ArenaBorderStyle.fromString("default", ArenaBorderStyle.OFF));
-        assertEquals(ArenaBorderStyle.BARRIER, ArenaBorderStyle.fromString("BARRIER", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.WORLD_BORDER, ArenaBorderStyle.fromString("BARRIER", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.WORLD_BORDER, ArenaBorderStyle.fromString("world_border", ArenaBorderStyle.DEFAULT));
+        assertEquals(ArenaBorderStyle.BARRIER_ICONS, ArenaBorderStyle.fromString("barrier_icons", ArenaBorderStyle.DEFAULT));
         assertEquals(ArenaBorderStyle.HEX_SHIELD, ArenaBorderStyle.fromString("hex_shield", ArenaBorderStyle.DEFAULT));
         assertEquals(ArenaBorderStyle.GROUND_LINE, ArenaBorderStyle.fromString("GROUND_LINE", ArenaBorderStyle.DEFAULT));
         assertEquals(ArenaBorderStyle.PILLARS, ArenaBorderStyle.fromString("pillars", ArenaBorderStyle.DEFAULT));
         assertEquals(ArenaBorderStyle.HYBRID, ArenaBorderStyle.fromString("hybrid", ArenaBorderStyle.DEFAULT));
         assertEquals(ArenaBorderStyle.OFF, ArenaBorderStyle.fromString("off", ArenaBorderStyle.DEFAULT));
-        assertEquals(ArenaBorderStyle.BARRIER, ArenaBorderStyle.fromString("invalid_style", ArenaBorderStyle.BARRIER));
+        assertEquals(ArenaBorderStyle.WORLD_BORDER, ArenaBorderStyle.fromString("invalid_style", ArenaBorderStyle.WORLD_BORDER));
 
         // 2. ArenaBorderColorHelper color parsing & hue shifting
         assertEquals(0xFF5500, com.eldodoron.Scme.client.border.ArenaBorderColorHelper.parseColor("#FF5500", 0));
@@ -1655,7 +1657,7 @@ class ArenaZoneTest {
 
         StructureArenaProfiles.Profile fortress = StructureArenaProfiles.getProfile(ResourceLocation.fromNamespaceAndPath("minecraft", "fortress"));
         assertNotNull(fortress);
-        assertEquals(ArenaBorderStyle.BARRIER, fortress.borderStyle());
+        assertEquals(ArenaBorderStyle.WORLD_BORDER, fortress.borderStyle());
         assertEquals(0xC62828, fortress.borderColor(), "Nether Fortress must have Crimson default color");
 
         StructureArenaProfiles.Profile monument = StructureArenaProfiles.getProfile(ResourceLocation.fromNamespaceAndPath("minecraft", "monument"));
@@ -1684,12 +1686,12 @@ class ArenaZoneTest {
         // 6. End Main Island profile resolution via both unprefixed and prefixed keys
         StructureArenaProfiles.Profile endUnprefixed = StructureArenaProfiles.getProfile("end_main_island");
         assertNotNull(endUnprefixed, "end_main_island must resolve to built-in profile");
-        assertEquals(ArenaBorderStyle.BARRIER, endUnprefixed.borderStyle());
+        assertEquals(ArenaBorderStyle.WORLD_BORDER, endUnprefixed.borderStyle());
         assertEquals(0xAA00FF, endUnprefixed.borderColor());
 
         StructureArenaProfiles.Profile endPrefixed = StructureArenaProfiles.getProfile("minecraft:end_main_island");
         assertNotNull(endPrefixed, "minecraft:end_main_island must resolve to built-in profile");
-        assertEquals(ArenaBorderStyle.BARRIER, endPrefixed.borderStyle());
+        assertEquals(ArenaBorderStyle.WORLD_BORDER, endPrefixed.borderStyle());
         assertEquals(0xAA00FF, endPrefixed.borderColor());
 
         // 7. Test computeDistanceToEdge for CIRCLE, SQUARE, RECTANGLE, and DIAMOND

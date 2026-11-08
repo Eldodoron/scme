@@ -422,13 +422,13 @@ public final class ClothConfigIntegration {
                 .setTooltip(Component.translatable("config.scme.category.borders.tooltip"));
 
         ArenaBorderStyle currentGlobalBorderStyle = ScmeConfig.COMMON_SPEC.isLoaded()
-                ? ArenaBorderStyle.fromString(ScmeConfig.GLOBAL_BORDER_STYLE.get(), ArenaBorderStyle.BARRIER)
-                : ArenaBorderStyle.BARRIER;
+                ? ArenaBorderStyle.fromString(ScmeConfig.GLOBAL_BORDER_STYLE.get(), ArenaBorderStyle.WORLD_BORDER)
+                : ArenaBorderStyle.WORLD_BORDER;
         borderSub.add(eb.startEnumSelector(
                         Component.translatable("config.scme.borders.global_style"),
                         ArenaBorderStyle.class,
                         currentGlobalBorderStyle)
-                .setDefaultValue(ArenaBorderStyle.BARRIER)
+                .setDefaultValue(ArenaBorderStyle.WORLD_BORDER)
                 .setEnumNameProvider(e -> Component.literal(((ArenaBorderStyle) e).displayName()))
                 .setTooltip(
                         Component.literal("Authentic barrier icons, honeycomb forcefield grid, glowing ground line, or light pillars."),
@@ -587,7 +587,7 @@ public final class ClothConfigIntegration {
                 .build());
 
         StructureArenaProfiles.Profile endProf = StructureArenaProfiles.getProfile("end_main_island");
-        ArenaBorderStyle defEndStyle = endProf != null ? endProf.borderStyle() : ArenaBorderStyle.BARRIER;
+        ArenaBorderStyle defEndStyle = endProf != null ? endProf.borderStyle() : ArenaBorderStyle.WORLD_BORDER;
         int defEndColor = endProf != null && endProf.borderColor() != 0 ? endProf.borderColor() : 0xAA00FF;
         float defEndAlpha = endProf != null ? endProf.borderAlpha() : 0.80f;
 
@@ -599,7 +599,7 @@ public final class ClothConfigIntegration {
                         Component.translatable("config.scme.structure.border_style"),
                         ArenaBorderStyle.class,
                         defEndStyle)
-                .setDefaultValue(ArenaBorderStyle.BARRIER)
+                .setDefaultValue(ArenaBorderStyle.WORLD_BORDER)
                 .setEnumNameProvider(e -> Component.literal(((ArenaBorderStyle) e).displayName()))
                 .setTooltip(Component.translatable("config.scme.structure.border_style.tooltip"))
                 .setSaveConsumer(val -> savedEndStyle[0] = (val != null ? val : ArenaBorderStyle.DEFAULT))
