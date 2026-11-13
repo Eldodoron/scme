@@ -520,6 +520,107 @@ class ArenaZoneTest {
     }
 
     @Test
+    void testBufferRoundingDirtyCheckAndNullJsonSafety() {
+        // 1. MutableStructureTuning must have zero false-positive dirty checks for built-in sub-chunk buffers (e.g. 10 blocks -> 1 chunk)
+        com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning burningTuning =
+                new com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning(
+                        "cataclysm:burning_arena", "Burning Arena", ArenaShape.CIRCLE);
+        assertFalse(burningTuning.hasProfileChanges(),
+                "Untouched built-in structure with sub-chunk buffer (10 blocks) must not trigger false-positive dirty check");
+        burningTuning.applyIfModified();
+        assertFalse(com.eldodoron.Scme.config.ConfigPersistenceManager.loadSavedStructuresFromJson()
+                        .containsKey("cataclysm:burning_arena"),
+                "Applying untouched tuning must not write a redundant override to user_structures.json");
+
+        // 2. Changing only borderColor must preserve exact sub-chunk horizontalExitBufferBlocks (10 -> 10, NOT 16)
+        try {
+            burningTuning.borderColor = 0x123456;
+            assertTrue(burningTuning.hasProfileChanges());
+            burningTuning.applyIfModified();
+            StructureArenaProfiles.Profile tuned = StructureArenaProfiles.getProfile("cataclysm:burning_arena");
+            assertNotNull(tuned);
+            assertEquals(10, tuned.horizontalExitBufferBlocks(),
+                    "Modifying unrelated border settings must preserve sub-chunk horizontalExitBufferBlocks without rounding to 16");
+            assertEquals(0x123456, tuned.borderColor());
+
+            // Changing leaveDistanceChunks to 3 writes 48 blocks, and resetting back to 1 removes the override
+            com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning resetTuning =
+                    new com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning(
+                            "cataclysm:burning_arena", "Burning Arena", ArenaShape.CIRCLE);
+            resetTuning.leaveDistanceChunks = 3;
+            resetTuning.applyIfModified();
+            assertEquals(48, StructureArenaProfiles.getProfile("cataclysm:burning_arena").horizontalExitBufferBlocks());
+
+            com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning revertTuning =
+                    new com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning(
+                            "cataclysm:burning_arena", "Burning Arena", ArenaShape.CIRCLE);
+            revertTuning.leaveDistanceChunks = revertTuning.defaultLeaveChunks;
+            revertTuning.borderColor = revertTuning.defaultBorderColor;
+            revertTuning.applyIfModified();
+            assertEquals(10, StructureArenaProfiles.getProfile("cataclysm:burning_arena").horizontalExitBufferBlocks(),
+                    "Reverting sliders to built-in defaults must remove override and restore exact 10-block buffer");
+        } finally {
+            com.eldodoron.Scme.config.ConfigPersistenceManager.removeStructureProfile("cataclysm:burning_arena");
+        }
+
+        // 3. Asymmetric non-rectangular custom profile and zero borderAlpha must not falsely trigger dirty check
+        try {
+            StructureArenaProfiles.Profile legacyCustom = new StructureArenaProfiles.Profile(
+                    "testmod:legacy_circle", "Legacy Circle", ArenaShape.CIRCLE,
+                    2, 24, 0, 16, 20, 5, 0, ArenaBorderStyle.DEFAULT, 0, 0.0f
+            );
+            com.eldodoron.Scme.config.ConfigPersistenceManager.saveStructureProfile(legacyCustom);
+            com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning legacyTuning =
+                    new com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning(
+                            "testmod:legacy_circle", "Legacy Circle", ArenaShape.CIRCLE);
+            assertFalse(legacyTuning.hasProfileChanges(),
+                    "Non-rectangular custom profile with radiusZ=0 and alpha=0.0f must not trigger false-positive dirty check");
+        } finally {
+            com.eldodoron.Scme.config.ConfigPersistenceManager.removeStructureProfile("testmod:legacy_circle");
+        }
+
+        // 4. reconcileAllOnLoad must survive missing/null dimension and name fields in user_arenas.json
+        java.nio.file.Path arenaFile = com.eldodoron.Scme.config.ConfigPersistenceManager.getStorageDirectory().resolve("user_arenas.json");
+        java.nio.file.Path backupFile = null;
+        String originalContent = null;
+        try {
+            if (java.nio.file.Files.exists(arenaFile)) {
+                originalContent = java.nio.file.Files.readString(arenaFile);
+                backupFile = arenaFile;
+            }
+            String nullFieldsJson = """
+            {
+              "null_dim_arena": {
+                "id": "null_dim_arena",
+                "centerChunkX": 1,
+                "centerChunkZ": 2,
+                "radiusX": 4,
+                "radiusZ": 4,
+                "shape": "SQUARE",
+                "enterRadiusBlocks": 64,
+                "exitRadiusBlocks": 80
+              }
+            }
+            """;
+            java.nio.file.Files.createDirectories(arenaFile.getParent());
+            java.nio.file.Files.writeString(arenaFile, nullFieldsJson);
+            assertDoesNotThrow(() -> com.eldodoron.Scme.config.ConfigPersistenceManager.reconcileAllOnLoad());
+        } catch (java.io.IOException e) {
+            fail("Failed to write null-field test fixture: " + e.getMessage());
+        } finally {
+            com.eldodoron.Scme.config.ConfigPersistenceManager.removeCustomArena("null_dim_arena");
+            try {
+                if (backupFile != null && originalContent != null) {
+                    java.nio.file.Files.writeString(backupFile, originalContent);
+                } else {
+                    java.nio.file.Files.deleteIfExists(arenaFile);
+                }
+            } catch (java.io.IOException ignored) {
+            }
+        }
+    }
+
+    @Test
     void testSnapshotChaosIslandBorderCoordinatesWithCalibratedRadii() {
         ArenaZone calibratedChaos = new ArenaZone(
                 "chaos_island_10000_10000",
@@ -873,11 +974,22 @@ class ArenaZoneTest {
 
     @Test
     void testDevDebugSettingsToggledOffByDefault() {
-        // 1. Config spec default for commands must be false
+        // 1. Config spec defaults for commands, generic structure catch-all, and size filter must be off
         assertEquals(Boolean.FALSE, com.eldodoron.Scme.config.ScmeConfig.ENABLE_COMMANDS.getDefault(),
                 "Commands config specification must default to false");
+        assertEquals(Boolean.FALSE, com.eldodoron.Scme.config.ScmeConfig.CONSIDER_ALL_STRUCTURES.getDefault(),
+                "Consider All Structures must default to false");
+        assertEquals(0, com.eldodoron.Scme.config.ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.getDefault(),
+                "Structure size filter (min horizontal span sum) must default to 0 (off)");
 
-        // 2. ClientArenaState must reset to all dev/debug overlays off
+        // 2. All client keybinds must be unbound by default
+        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.Scme.client.ClientEvents.TOGGLE_HUD_KEY.getDefaultKey());
+        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.Scme.client.ClientEvents.QUICK_LOCK_KEY.getDefaultKey());
+        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.Scme.client.ClientEvents.CAPTURE_SNAPSHOT_KEY.getDefaultKey());
+        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.Scme.client.ClientEvents.OPEN_CONFIG_KEY.getDefaultKey());
+        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.Scme.client.ClientEvents.TOGGLE_OUTLINE_KEY.getDefaultKey());
+
+        // 3. ClientArenaState must reset to all dev/debug overlays off
         com.eldodoron.Scme.client.ClientArenaState.setDebugOverlayVisible(true);
         com.eldodoron.Scme.client.ClientArenaState.setOutlineVisible(true);
         com.eldodoron.Scme.client.ClientArenaState.resetToDefaults();
@@ -891,7 +1003,7 @@ class ArenaZoneTest {
         assertNull(com.eldodoron.Scme.client.ClientArenaState.getActiveZone(),
                 "Active zone must default to null");
 
-        // 3. Automated debug telemetry recording must not trigger when dev debug overlay is off
+        // 4. Automated debug telemetry recording must not trigger when dev debug overlay is off
         com.eldodoron.Scme.client.ArenaDebugRecorder.onArenaActivated(null);
         com.eldodoron.Scme.client.ArenaDebugRecorder.onClientTick();
         com.eldodoron.Scme.client.ArenaDebugRecorder.onArenaReleased(null);
@@ -927,30 +1039,39 @@ class ArenaZoneTest {
 
     @Test
     void testGenericStructureFootprintThresholdAndBypassRules() {
-        // 1. Unprofiled generic structures below threshold (< 100 horizontal span sum) must be rejected when considerAllStructures=true
+        // 0. By default, size filter is OFF (0), and considerAllStructures is OFF (false)
+        assertEquals(0, ArenaDetector.getBossStructureMinHorizontalSpanSum(),
+                "Size filter must default to 0 (off)");
+        assertFalse(ArenaDetector.isConsiderAllStructures(),
+                "considerAllStructures must default to false");
+
+        // 1. When user enables size filter (minSpanSum = 100) and considerAllStructures = true,
+        // unprofiled generic structures below threshold (< 100 horizontal span sum) must be rejected
         // 16x16 structure: spanX = 16, spanZ = 16 -> sum = 32
         net.minecraft.world.level.levelgen.structure.BoundingBox box16x16 =
                 new net.minecraft.world.level.levelgen.structure.BoundingBox(0, 0, 0, 15, 10, 15);
         assertEquals(16, box16x16.getXSpan());
         assertEquals(16, box16x16.getZSpan());
-        assertFalse(ArenaDetector.isStructureEligibleForLock("generic:small_room", box16x16, false, true),
-                "Unprofiled 16x16 room without boss must be rejected (< 100 sum)");
+        assertTrue(ArenaDetector.isStructureEligibleForLock("generic:small_room", box16x16, false, true),
+                "With default size filter off (0) and considerAllStructures=true, small 16x16 room is allowed");
+        assertFalse(ArenaDetector.isStructureEligibleForLock("generic:small_room", box16x16, false, 100, true),
+                "Unprofiled 16x16 room without boss must be rejected when filter=100 (< 100 sum)");
 
         // 30x30 structure: spanX = 30, spanZ = 30 -> sum = 60
         net.minecraft.world.level.levelgen.structure.BoundingBox box30x30 =
                 new net.minecraft.world.level.levelgen.structure.BoundingBox(0, 0, 0, 29, 10, 29);
         assertEquals(30, box30x30.getXSpan());
         assertEquals(30, box30x30.getZSpan());
-        assertFalse(ArenaDetector.isStructureEligibleForLock("generic:medium_room", box30x30, false, true),
-                "Unprofiled 30x30 room without boss must be rejected (< 100 sum)");
+        assertFalse(ArenaDetector.isStructureEligibleForLock("generic:medium_room", box30x30, false, 100, true),
+                "Unprofiled 30x30 room without boss must be rejected when filter=100 (< 100 sum)");
 
         // Boundary case: 49x50 -> sum = 99
         net.minecraft.world.level.levelgen.structure.BoundingBox box49x50 =
                 new net.minecraft.world.level.levelgen.structure.BoundingBox(0, 0, 0, 48, 10, 49);
         assertEquals(49, box49x50.getXSpan());
         assertEquals(50, box49x50.getZSpan());
-        assertFalse(ArenaDetector.isStructureEligibleForLock("generic:near_threshold", box49x50, false, true),
-                "Unprofiled 49x50 room (sum 99) without boss must be rejected");
+        assertFalse(ArenaDetector.isStructureEligibleForLock("generic:near_threshold", box49x50, false, 100, true),
+                "Unprofiled 49x50 room (sum 99) without boss must be rejected when filter=100");
 
         // 2. Unprofiled generic structures at or above threshold (>= 100 horizontal span sum)
         // With considerAllStructures = true -> ACCEPTED
@@ -961,9 +1082,9 @@ class ArenaZoneTest {
         assertEquals(50, box50x50.getXSpan());
         assertEquals(50, box50x50.getZSpan());
 
-        assertFalse(ArenaDetector.isStructureEligibleForLock("generic:square_hall", box50x50, false, false),
+        assertFalse(ArenaDetector.isStructureEligibleForLock("generic:square_hall", box50x50, false, 100, false),
                 "Default considerAllStructures=false must reject unprofiled generic structure");
-        assertTrue(ArenaDetector.isStructureEligibleForLock("generic:square_hall", box50x50, false, true),
+        assertTrue(ArenaDetector.isStructureEligibleForLock("generic:square_hall", box50x50, false, 100, true),
                 "Unprofiled 50x50 structure (sum 100) must be accepted when considerAllStructures=true");
 
         // 20x80 structure: spanX = 20, spanZ = 80 -> sum = 100
@@ -971,7 +1092,7 @@ class ArenaZoneTest {
                 new net.minecraft.world.level.levelgen.structure.BoundingBox(0, 0, 0, 19, 10, 79);
         assertEquals(20, box20x80.getXSpan());
         assertEquals(80, box20x80.getZSpan());
-        assertTrue(ArenaDetector.isStructureEligibleForLock("generic:long_hall", box20x80, false, true),
+        assertTrue(ArenaDetector.isStructureEligibleForLock("generic:long_hall", box20x80, false, 100, true),
                 "Unprofiled 20x80 structure (sum 100) must be accepted when considerAllStructures=true");
 
         // 60x40 structure: spanX = 60, spanZ = 40 -> sum = 100
@@ -979,7 +1100,7 @@ class ArenaZoneTest {
                 new net.minecraft.world.level.levelgen.structure.BoundingBox(0, 0, 0, 59, 10, 39);
         assertEquals(60, box60x40.getXSpan());
         assertEquals(40, box60x40.getZSpan());
-        assertTrue(ArenaDetector.isStructureEligibleForLock("generic:wide_hall", box60x40, false, true),
+        assertTrue(ArenaDetector.isStructureEligibleForLock("generic:wide_hall", box60x40, false, 100, true),
                 "Unprofiled 60x40 structure (sum 100) must be accepted when considerAllStructures=true");
 
         // 14x86 structure: spanX = 14, spanZ = 86 -> sum = 100
@@ -987,7 +1108,7 @@ class ArenaZoneTest {
                 new net.minecraft.world.level.levelgen.structure.BoundingBox(0, 0, 0, 13, 10, 85);
         assertEquals(14, box14x86.getXSpan());
         assertEquals(86, box14x86.getZSpan());
-        assertTrue(ArenaDetector.isStructureEligibleForLock("generic:narrow_chasm", box14x86, false, true),
+        assertTrue(ArenaDetector.isStructureEligibleForLock("generic:narrow_chasm", box14x86, false, 100, true),
                 "Unprofiled 14x86 structure (sum 100) must be accepted when considerAllStructures=true");
 
         // 3. Built-in profiled small structures must bypass size check entirely
@@ -1057,8 +1178,8 @@ class ArenaZoneTest {
                 new net.minecraft.world.level.levelgen.structure.BoundingBox(0, 0, 0, 0, 10, 97);
         assertEquals(1, box1x98.getXSpan());
         assertEquals(98, box1x98.getZSpan());
-        assertFalse(ArenaDetector.isStructureEligibleForLock("generic:corridor_99", box1x98, false, true),
-                "1x98 (sum 99) must be rejected");
+        assertFalse(ArenaDetector.isStructureEligibleForLock("generic:corridor_99", box1x98, false, 100, true),
+                "1x98 (sum 99) must be rejected when filter=100");
 
         // 7. Null bounding boxes
         assertFalse(ArenaDetector.isStructureEligibleForLock("generic:null_box", null, false),

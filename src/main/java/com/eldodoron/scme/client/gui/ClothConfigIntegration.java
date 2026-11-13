@@ -109,36 +109,36 @@ public final class ClothConfigIntegration {
         }
     }
 
-    private static final class MutableStructureTuning {
-        final String structureId;
-        final String friendlyName;
-        final String modNamespace;
-        final ArenaShape defaultShape;
-        final int defaultSizeX;
-        final int defaultSizeZ;
-        final int defaultLeaveChunks;
-        final int defaultSkyHeadroom;
-        final int defaultVerticalExitBuffer;
-        final ArenaBorderStyle defaultBorderStyle;
-        final int defaultBorderColor;
-        final float defaultBorderAlpha;
-        final StructureArenaProfiles.Profile baseProfile;
-        final StructureModeChoice defaultModeChoice;
-        final StructureModeChoice initialModeChoice;
+    public static final class MutableStructureTuning {
+        public final String structureId;
+        public final String friendlyName;
+        public final String modNamespace;
+        public final ArenaShape defaultShape;
+        public final int defaultSizeX;
+        public final int defaultSizeZ;
+        public final int defaultLeaveChunks;
+        public final int defaultSkyHeadroom;
+        public final int defaultVerticalExitBuffer;
+        public final ArenaBorderStyle defaultBorderStyle;
+        public final int defaultBorderColor;
+        public final float defaultBorderAlpha;
+        public final StructureArenaProfiles.Profile baseProfile;
+        public final StructureModeChoice defaultModeChoice;
+        public final StructureModeChoice initialModeChoice;
 
-        StructureModeChoice modeChoice;
-        ArenaShape shape;
-        int sizeXChunks;
-        int sizeZChunks;
-        int leaveDistanceChunks;
-        int skyHeadroomBlocks;
-        int verticalExitBufferBlocks;
-        ArenaBorderStyle borderStyle;
-        int borderColor;
-        float borderAlpha;
-        boolean dirty = false;
+        public StructureModeChoice modeChoice;
+        public ArenaShape shape;
+        public int sizeXChunks;
+        public int sizeZChunks;
+        public int leaveDistanceChunks;
+        public int skyHeadroomBlocks;
+        public int verticalExitBufferBlocks;
+        public ArenaBorderStyle borderStyle;
+        public int borderColor;
+        public float borderAlpha;
+        public boolean dirty = false;
 
-        MutableStructureTuning(String structureId, String friendlyName, ArenaShape defaultShape) {
+        public MutableStructureTuning(String structureId, String friendlyName, ArenaShape defaultShape) {
             this.structureId = structureId;
             this.friendlyName = friendlyName;
             this.modNamespace = structureId.contains(":") ? structureId.substring(0, structureId.indexOf(':')) : "minecraft";
@@ -151,8 +151,8 @@ public final class ClothConfigIntegration {
             this.defaultSizeX = builtIn != null ? builtIn.customChunkRadiusX() : 0;
             this.defaultSizeZ = builtIn != null ? builtIn.customChunkRadiusZ() : 0;
             this.defaultLeaveChunks = builtIn != null
-                    ? Math.clamp((int) Math.round(builtIn.horizontalExitBufferBlocks() / 16.0), 1, 8)
-                    : Math.clamp((int) Math.round(this.baseProfile.horizontalExitBufferBlocks() / 16.0), 1, 8);
+                    ? Math.clamp((int) Math.round(builtIn.horizontalExitBufferBlocks() / (double) BLOCKS_PER_CHUNK), 1, 8)
+                    : Math.clamp((int) Math.round(this.baseProfile.horizontalExitBufferBlocks() / (double) BLOCKS_PER_CHUNK), 1, 8);
             this.defaultSkyHeadroom = builtIn != null
                     ? Math.clamp(builtIn.extraSkyHeadroomBlocks(), 0, 128)
                     : Math.clamp(this.baseProfile.extraSkyHeadroomBlocks(), 0, 128);
@@ -180,7 +180,7 @@ public final class ClothConfigIntegration {
             this.sizeZChunks = this.shape == ArenaShape.RECTANGLE
                     ? Math.clamp(this.baseProfile.customChunkRadiusZ(), 0, 24)
                     : this.sizeXChunks;
-            this.leaveDistanceChunks = Math.clamp((int) Math.round(this.baseProfile.horizontalExitBufferBlocks() / 16.0), 1, 8);
+            this.leaveDistanceChunks = Math.clamp((int) Math.round(this.baseProfile.horizontalExitBufferBlocks() / (double) BLOCKS_PER_CHUNK), 1, 8);
             this.skyHeadroomBlocks = Math.clamp(this.baseProfile.extraSkyHeadroomBlocks(), 0, 128);
             this.verticalExitBufferBlocks = Math.clamp(this.baseProfile.verticalExitBufferBlocks(), 4, 64);
             this.borderStyle = this.baseProfile.borderStyle() != null ? this.baseProfile.borderStyle() : this.defaultBorderStyle;
@@ -188,15 +188,47 @@ public final class ClothConfigIntegration {
             this.borderAlpha = this.baseProfile.borderAlpha() > 0.05f ? this.baseProfile.borderAlpha() : this.defaultBorderAlpha;
         }
 
-        void applyIfModified() {
+        public boolean hasProfileChanges() {
+            int effectiveRx = Math.clamp(sizeXChunks, 0, 24);
+            int effectiveRz = shape == ArenaShape.RECTANGLE ? Math.clamp(sizeZChunks, 0, 24) : effectiveRx;
+            int baseRz = baseProfile.preferredShape() == ArenaShape.RECTANGLE
+                    ? baseProfile.customChunkRadiusZ()
+                    : baseProfile.customChunkRadiusX();
+            int baseExitChunks = Math.clamp((int) Math.round(baseProfile.horizontalExitBufferBlocks() / (double) BLOCKS_PER_CHUNK), 1, 8);
+            int effectiveSky = Math.clamp(skyHeadroomBlocks, 0, 128);
+            int effectiveVExit = Math.clamp(verticalExitBufferBlocks, 4, 64);
+            ArenaBorderStyle baseStyle = baseProfile.borderStyle() != null ? baseProfile.borderStyle() : defaultBorderStyle;
+            int baseColor = baseProfile.borderColor() != 0 ? baseProfile.borderColor() : defaultBorderColor;
+            float baseAlpha = baseProfile.borderAlpha() > 0.05f ? baseProfile.borderAlpha() : defaultBorderAlpha;
+
+            return dirty
+                    || shape != baseProfile.preferredShape()
+                    || effectiveRx != baseProfile.customChunkRadiusX()
+                    || effectiveRz != baseRz
+                    || leaveDistanceChunks != baseExitChunks
+                    || effectiveSky != baseProfile.extraSkyHeadroomBlocks()
+                    || effectiveVExit != baseProfile.verticalExitBufferBlocks()
+                    || borderStyle != baseStyle
+                    || borderColor != baseColor
+                    || Math.abs(borderAlpha - baseAlpha) > 0.01f;
+        }
+
+        public void applyIfModified() {
             if (modeChoice != initialModeChoice) {
                 ConfigPersistenceManager.saveTargetModeRule("area:" + structureId, modeChoice.toCoreMode());
             }
 
+            if (!hasProfileChanges()) {
+                return;
+            }
+
             int effectiveRx = Math.clamp(sizeXChunks, 0, 24);
             int effectiveRz = shape == ArenaShape.RECTANGLE ? Math.clamp(sizeZChunks, 0, 24) : effectiveRx;
-            int exitBlocks = Math.clamp(leaveDistanceChunks, 1, 8) * BLOCKS_PER_CHUNK;
             int baseExitChunks = Math.clamp((int) Math.round(baseProfile.horizontalExitBufferBlocks() / (double) BLOCKS_PER_CHUNK), 1, 8);
+            // Preserve sub-chunk block precision when the leave slider was not moved
+            int exitBlocks = leaveDistanceChunks != baseExitChunks
+                    ? Math.clamp(leaveDistanceChunks, 1, 8) * BLOCKS_PER_CHUNK
+                    : baseProfile.horizontalExitBufferBlocks();
             int effectiveSky = Math.clamp(skyHeadroomBlocks, 0, 128);
             int effectiveVExit = Math.clamp(verticalExitBufferBlocks, 4, 64);
             StructureArenaProfiles.Profile builtIn = StructureArenaProfiles.getBuiltInProfile(structureId);
@@ -204,46 +236,73 @@ public final class ClothConfigIntegration {
                     ? Math.max(baseProfile.verticalEnterPaddingBlocks(), builtIn.verticalEnterPaddingBlocks())
                     : baseProfile.verticalEnterPaddingBlocks();
 
-            if (dirty
-                    || shape != baseProfile.preferredShape()
-                    || effectiveRx != baseProfile.customChunkRadiusX()
-                    || effectiveRz != baseProfile.customChunkRadiusZ()
-                    || leaveDistanceChunks != baseExitChunks
-                    || effectiveSky != baseProfile.extraSkyHeadroomBlocks()
-                    || effectiveVExit != baseProfile.verticalExitBufferBlocks()
-                    || borderStyle != baseProfile.borderStyle()
-                    || borderColor != baseProfile.borderColor()
-                    || Math.abs(borderAlpha - baseProfile.borderAlpha()) > 0.01f) {
-                StructureArenaProfiles.Profile updated = new StructureArenaProfiles.Profile(
-                        structureId,
-                        friendlyName,
-                        shape,
-                        baseProfile.horizontalEnterPaddingBlocks(),
-                        exitBlocks,
-                        effectiveVEnter,
-                        effectiveVExit,
-                        effectiveSky,
-                        effectiveRx,
-                        effectiveRz,
-                        borderStyle,
-                        borderColor,
-                        borderAlpha
-                );
-                if (builtIn != null
-                        && shape == builtIn.preferredShape()
-                        && effectiveRx == builtIn.customChunkRadiusX()
-                        && effectiveRz == builtIn.customChunkRadiusZ()
-                        && exitBlocks == Math.clamp((int) Math.round(builtIn.horizontalExitBufferBlocks() / 16.0), 1, 8) * BLOCKS_PER_CHUNK
-                        && effectiveSky == builtIn.extraSkyHeadroomBlocks()
-                        && effectiveVExit == builtIn.verticalExitBufferBlocks()
-                        && borderStyle == builtIn.borderStyle()
-                        && borderColor == builtIn.borderColor()
-                        && Math.abs(borderAlpha - builtIn.borderAlpha()) <= 0.01f) {
-                    ConfigPersistenceManager.removeStructureProfile(structureId);
-                } else {
-                    ConfigPersistenceManager.saveStructureProfile(updated);
-                }
+            StructureArenaProfiles.Profile updated = new StructureArenaProfiles.Profile(
+                    structureId,
+                    friendlyName,
+                    shape,
+                    baseProfile.horizontalEnterPaddingBlocks(),
+                    exitBlocks,
+                    effectiveVEnter,
+                    effectiveVExit,
+                    effectiveSky,
+                    effectiveRx,
+                    effectiveRz,
+                    borderStyle,
+                    borderColor,
+                    borderAlpha
+            );
+            if (builtIn != null
+                    && shape == builtIn.preferredShape()
+                    && effectiveRx == builtIn.customChunkRadiusX()
+                    && effectiveRz == builtIn.customChunkRadiusZ()
+                    && (exitBlocks == builtIn.horizontalExitBufferBlocks() || Math.clamp(leaveDistanceChunks, 1, 8) == defaultLeaveChunks)
+                    && effectiveSky == builtIn.extraSkyHeadroomBlocks()
+                    && effectiveVExit == builtIn.verticalExitBufferBlocks()
+                    && borderStyle == builtIn.borderStyle()
+                    && borderColor == builtIn.borderColor()
+                    && Math.abs(borderAlpha - builtIn.borderAlpha()) <= 0.01f) {
+                ConfigPersistenceManager.removeStructureProfile(structureId);
+            } else {
+                ConfigPersistenceManager.saveStructureProfile(updated);
             }
+        }
+    }
+
+    private static void saveOrRevertSpecialIslandProfile(
+            String structureId,
+            String friendlyName,
+            StructureArenaProfiles.Profile currentProf,
+            int verticalExitBuffer,
+            int skyHeadroom,
+            ArenaBorderStyle borderStyle,
+            int borderColor,
+            float borderAlpha
+    ) {
+        StructureArenaProfiles.Profile builtIn = StructureArenaProfiles.getBuiltInProfile(structureId);
+        StructureArenaProfiles.Profile base = currentProf != null ? currentProf : builtIn;
+        ArenaShape shape = base != null ? base.preferredShape() : ArenaShape.CIRCLE;
+        int hEnter = base != null ? base.horizontalEnterPaddingBlocks() : 0;
+        int hExit = base != null ? base.horizontalExitBufferBlocks() : 24;
+        int vEnter = base != null ? base.verticalEnterPaddingBlocks() : 0;
+        int rx = base != null ? base.customChunkRadiusX() : 10;
+        int rz = base != null ? base.customChunkRadiusZ() : 10;
+
+        if (builtIn != null
+                && shape == builtIn.preferredShape()
+                && rx == builtIn.customChunkRadiusX()
+                && rz == builtIn.customChunkRadiusZ()
+                && hExit == builtIn.horizontalExitBufferBlocks()
+                && skyHeadroom == builtIn.extraSkyHeadroomBlocks()
+                && verticalExitBuffer == builtIn.verticalExitBufferBlocks()
+                && borderStyle == builtIn.borderStyle()
+                && borderColor == builtIn.borderColor()
+                && Math.abs(borderAlpha - builtIn.borderAlpha()) <= 0.01f) {
+            ConfigPersistenceManager.removeStructureProfile(structureId);
+        } else {
+            ConfigPersistenceManager.saveStructureProfile(new StructureArenaProfiles.Profile(
+                    structureId, friendlyName, shape, hEnter, hExit, vEnter, verticalExitBuffer,
+                    skyHeadroom, rx, rz, borderStyle, borderColor, borderAlpha
+            ));
         }
     }
 
@@ -381,8 +440,9 @@ public final class ClothConfigIntegration {
                         Component.translatable("config.scme.general.leave_threshold_chunks.tooltip.2")
                 )
                 .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.BOSS_STRUCTURE_HYSTERESIS_BUFFER.set(Math.clamp(val, 1, 6) * BLOCKS_PER_CHUNK);
+                    int clamped = Math.clamp(val, 1, 6);
+                    if (ScmeConfig.COMMON_SPEC.isLoaded() && clamped != currentLeaveChunks) {
+                        ScmeConfig.BOSS_STRUCTURE_HYSTERESIS_BUFFER.set(clamped * BLOCKS_PER_CHUNK);
                     }
                 }))
                 .build());
@@ -421,11 +481,11 @@ public final class ClothConfigIntegration {
 
         int currentMinSpanSum = ScmeConfig.COMMON_SPEC.isLoaded()
                 ? ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.get()
-                : 100;
+                : 0;
         fallbackSub.add(eb.startIntSlider(
                         Component.translatable("config.scme.general.min_horizontal_span_sum"),
                         currentMinSpanSum, 0, Math.max(300, currentMinSpanSum))
-                .setDefaultValue(100)
+                .setDefaultValue(0)
                 .setTextGetter(v -> v == 0
                         ? Component.translatable("config.scme.general.min_horizontal_span_sum.disabled")
                         : Component.literal(v + " blocks (X+Z sum)"))
@@ -571,6 +631,36 @@ public final class ClothConfigIntegration {
                 }))
                 .build());
 
+        boolean currentDissolve = !ScmeConfig.COMMON_SPEC.isLoaded()
+                || ScmeConfig.ENABLE_CHUNK_DISSOLVE.get();
+        borderSub.add(eb.startBooleanToggle(
+                        Component.translatable("config.scme.borders.chunk_dissolve"),
+                        currentDissolve)
+                .setDefaultValue(true)
+                .setTooltip(Component.translatable("config.scme.borders.chunk_dissolve.tooltip"))
+                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
+                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                        ScmeConfig.ENABLE_CHUNK_DISSOLVE.set(val);
+                    }
+                }))
+                .build());
+
+        int currentDissolveTicks = ScmeConfig.COMMON_SPEC.isLoaded()
+                ? ScmeConfig.CHUNK_DISSOLVE_DURATION_TICKS.get()
+                : 12;
+        borderSub.add(eb.startIntSlider(
+                        Component.translatable("config.scme.borders.chunk_dissolve_ticks"),
+                        currentDissolveTicks, 4, 30)
+                .setDefaultValue(12)
+                .setTextGetter(v -> Component.literal(v + " Ticks"))
+                .setTooltip(Component.translatable("config.scme.borders.chunk_dissolve_ticks.tooltip"))
+                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
+                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                        ScmeConfig.CHUNK_DISSOLVE_DURATION_TICKS.set(Math.clamp(val, 4, 40));
+                    }
+                }))
+                .build());
+
         generalTab.addEntry(borderSub.build());
 
         ConfigCategory vanillaTab = builder.getOrCreateCategory(Component.translatable("config.scme.tab.vanilla"));
@@ -627,7 +717,8 @@ public final class ClothConfigIntegration {
                 .setSaveConsumer(val -> {
                     savedEndLeaveChunks[0] = Math.clamp(val, 1, 8);
                     pendingSaveActions.add(() -> {
-                        if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                        if (ScmeConfig.COMMON_SPEC.isLoaded()
+                                && (savedEndEnterChunks[0] != endEnterChunks || savedEndLeaveChunks[0] != endLeaveChunks)) {
                             int enterB = savedEndEnterChunks[0] * BLOCKS_PER_CHUNK;
                             int exitB = enterB + savedEndLeaveChunks[0] * BLOCKS_PER_CHUNK;
                             ScmeConfig.MAIN_END_ISLAND_ENTER_RADIUS.set(Math.clamp(enterB, 16, 512));
@@ -696,16 +787,17 @@ public final class ClothConfigIntegration {
                 .build());
 
         pendingSaveActions.add(() -> {
-            StructureArenaProfiles.Profile p1 = new StructureArenaProfiles.Profile(
-                    "end_main_island", "Main End Island", ArenaShape.CIRCLE, 0, 24, 0, savedEndVExit[0], savedEndSky[0], 10, 10,
-                    savedEndStyle[0], savedEndColor[0], savedEndAlpha[0]
-            );
-            ConfigPersistenceManager.saveStructureProfile(p1);
-            StructureArenaProfiles.Profile p2 = new StructureArenaProfiles.Profile(
-                    "minecraft:end_main_island", "Main End Island", ArenaShape.CIRCLE, 0, 24, 0, savedEndVExit[0], savedEndSky[0], 10, 10,
-                    savedEndStyle[0], savedEndColor[0], savedEndAlpha[0]
-            );
-            ConfigPersistenceManager.saveStructureProfile(p2);
+            if (savedEndSky[0] == defEndSky
+                    && savedEndVExit[0] == defEndVExit
+                    && savedEndStyle[0] == defEndStyle
+                    && savedEndColor[0] == defEndColor
+                    && Math.round(savedEndAlpha[0] * 100) == Math.round(defEndAlpha * 100)) {
+                return;
+            }
+            saveOrRevertSpecialIslandProfile("end_main_island", "Main End Island", endProf,
+                    savedEndVExit[0], savedEndSky[0], savedEndStyle[0], savedEndColor[0], savedEndAlpha[0]);
+            saveOrRevertSpecialIslandProfile("minecraft:end_main_island", "Main End Island", endProf,
+                    savedEndVExit[0], savedEndSky[0], savedEndStyle[0], savedEndColor[0], savedEndAlpha[0]);
         });
 
         vanillaTab.addEntry(endIslandSub.build());
@@ -834,7 +926,8 @@ public final class ClothConfigIntegration {
                 .setSaveConsumer(val -> {
                     savedChaosLeaveChunks[0] = Math.clamp(val, 1, 8);
                     pendingSaveActions.add(() -> {
-                        if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                        if (ScmeConfig.COMMON_SPEC.isLoaded()
+                                && (savedChaosEnterChunks[0] != chaosEnterChunks || savedChaosLeaveChunks[0] != chaosLeaveChunks)) {
                             int enterB = savedChaosEnterChunks[0] * BLOCKS_PER_CHUNK;
                             int exitB = enterB + savedChaosLeaveChunks[0] * BLOCKS_PER_CHUNK;
                             ScmeConfig.CHAOS_ISLAND_ENTER_RADIUS.set(Math.clamp(enterB, 64, 512));
@@ -903,11 +996,15 @@ public final class ClothConfigIntegration {
                 .build());
 
         pendingSaveActions.add(() -> {
-            StructureArenaProfiles.Profile cp = new StructureArenaProfiles.Profile(
-                    "draconicevolution:chaos_island", "Chaos Island", ArenaShape.CIRCLE, 0, 32, 0, savedChaosVExit[0], savedChaosSky[0], 14, 14,
-                    savedChaosStyle[0], savedChaosColor[0], savedChaosAlpha[0]
-            );
-            ConfigPersistenceManager.saveStructureProfile(cp);
+            if (savedChaosSky[0] == defChaosSky
+                    && savedChaosVExit[0] == defChaosVExit
+                    && savedChaosStyle[0] == defChaosStyle
+                    && savedChaosColor[0] == defChaosColor
+                    && Math.round(savedChaosAlpha[0] * 100) == Math.round(defChaosAlpha * 100)) {
+                return;
+            }
+            saveOrRevertSpecialIslandProfile("draconicevolution:chaos_island", "Chaos Island", chaosProf,
+                    savedChaosVExit[0], savedChaosSky[0], savedChaosStyle[0], savedChaosColor[0], savedChaosAlpha[0]);
         });
 
         advancedTab.addEntry(draconicGroup.build());
@@ -1417,7 +1514,6 @@ public final class ClothConfigIntegration {
                 .setSaveConsumer(val -> {
                     if (val != tuning.modeChoice) {
                         tuning.modeChoice = val;
-                        tuning.dirty = true;
                     }
                 })
                 .build());
@@ -1546,8 +1642,9 @@ public final class ClothConfigIntegration {
                 .setDefaultValue(tuning.defaultBorderColor != 0 ? tuning.defaultBorderColor : 0xFFFFFF)
                 .setTooltip(Component.literal("In-world color tint for this structure's barrier or forcefield."))
                 .setSaveConsumer(val -> {
-                    if (val != tuning.borderColor) {
-                        tuning.borderColor = val & 0xFFFFFF;
+                    int rgb = val & 0xFFFFFF;
+                    if (rgb != effectiveColor) {
+                        tuning.borderColor = rgb;
                         tuning.dirty = true;
                     }
                 })
@@ -1560,9 +1657,9 @@ public final class ClothConfigIntegration {
                 .setTextGetter(v -> Component.literal(v + "%"))
                 .setTooltip(Component.literal("Transparency tweaker for this structure's forcefield (10% to 100%)."))
                 .setSaveConsumer(val -> {
-                    float alphaF = Math.clamp(val / 100.0f, 0.10f, 1.0f);
-                    if (Math.abs(alphaF - tuning.borderAlpha) > 0.01f) {
-                        tuning.borderAlpha = alphaF;
+                    int clampedPct = Math.clamp(val, 10, 100);
+                    if (clampedPct != Math.round(tuning.borderAlpha * 100)) {
+                        tuning.borderAlpha = clampedPct / 100.0f;
                         tuning.dirty = true;
                     }
                 })

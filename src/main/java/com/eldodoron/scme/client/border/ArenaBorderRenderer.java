@@ -62,8 +62,11 @@ public final class ArenaBorderRenderer {
 
         ArenaZone zone = ClientArenaState.getActiveZone();
         if (zone == null) {
+            com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(null, mc.player.getY());
             return;
         }
+        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(zone, mc.player.getY());
+        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.applyToShader(ArenaBorderRenderTypes.getRawEnergyBarrierShader());
 
         Vec3 camPos = event.getCamera().getPosition();
         double px = camPos.x;

@@ -125,7 +125,12 @@ public final class ArenaDetector {
             try {
                 String id = parts[0].trim();
                 String name = parts[1].trim();
-                ResourceLocation dim = ResourceLocation.parse(parts[2].trim());
+                String rawDim = parts[2].trim();
+                ResourceLocation dim = !rawDim.isEmpty() ? ResourceLocation.tryParse(rawDim) : null;
+                if (dim == null) {
+                    Scme.LOGGER.warn("Invalid dimension '{}' in custom arena entry '{}'; skipping", rawDim, clean);
+                    return null;
+                }
                 int cx = Integer.parseInt(parts[3].trim());
                 int cz = Integer.parseInt(parts[4].trim());
                 int radius = Integer.parseInt(parts[5].trim());
@@ -1203,7 +1208,7 @@ public final class ArenaDetector {
     public static int getBossStructureMinHorizontalSpanSum() {
         return ScmeConfig.COMMON_SPEC.isLoaded()
                 ? ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.get()
-                : 100;
+                : 0;
     }
 
     public static boolean isConsiderAllStructures() {

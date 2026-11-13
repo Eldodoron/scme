@@ -2,6 +2,8 @@
 
 Use this file to jump directly to the exact file, class, and line range instead of reading or scanning the whole mod.
 
+> **Roadmap & Remaining Work:** When asked what is left to do, what's next, or about planned features, always read [`ROADMAP_AND_IDEAS.md`](./ROADMAP_AND_IDEAS.md) first before summarizing remaining tasks.
+
 > **Important Naming Note:** Java package declarations use `com.eldodoron.Scme.*` (capital `S`), while filesystem paths use `src/main/java/com/eldodoron/scme/...` (lowercase `s`). Resource namespace / Mod ID is `scme`.
 
 ---

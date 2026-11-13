@@ -111,16 +111,25 @@ public final class ClientEvents {
         ArenaDebugRecorder.recordReleaseReason("LOGOUT");
     }
 
+    public static void onChunkLoad(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
+        if (event.getLevel() != null && event.getLevel().isClientSide() && ClientArenaState.isActive()) {
+            net.minecraft.world.level.ChunkPos pos = event.getChunk().getPos();
+            com.eldodoron.Scme.client.shader.BayerChunkDissolveController.onChunkLoaded(pos.x, pos.z);
+        }
+    }
+
     private static int clientDesyncCheckTicks = 0;
 
     public static void onClientTick(ClientTickEvent.Post event) {
         ArenaDebugRecorder.onClientTick();
         ClientArenaState.onClientTick();
+        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.onClientTick();
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             return;
         }
+        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.syncFromClientState(mc.player.getY());
 
         // Automatic Client-Side Desync Reconciliation Guard
         if (ClientArenaState.isActive()) {

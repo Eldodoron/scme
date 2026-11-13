@@ -1,11 +1,17 @@
 package com.eldodoron.Scme.client.border;
 
+import com.eldodoron.Scme.Scme;
+import com.eldodoron.Scme.client.shader.ScmeShaderIntegration;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 
+import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -18,6 +24,13 @@ import java.util.concurrent.ConcurrentHashMap;
 public abstract class ArenaBorderRenderTypes extends RenderType {
 
     private static final Map<ResourceLocation, RenderType> CACHED_TYPES = new ConcurrentHashMap<>();
+    private static volatile ShaderInstance energyBarrierShader;
+
+    private static final RenderStateShard.ShaderStateShard ENERGY_BARRIER_SHADER_SHARD =
+            new RenderStateShard.ShaderStateShard(ArenaBorderRenderTypes::getEnergyBarrierShader);
+
+    public static final ResourceLocation ENERGY_BARRIER_SHADER_ID =
+            ResourceLocation.fromNamespaceAndPath("scme", "energy_barrier");
 
     public static final ResourceLocation WORLD_BORDER_TEXTURE =
             ResourceLocation.withDefaultNamespace("textures/misc/forcefield.png");
@@ -36,11 +49,49 @@ public abstract class ArenaBorderRenderTypes extends RenderType {
         super(name, format, mode, bufferSize, affectsCrumbling, sortOnUpload, setupState, clearState);
     }
 
+    public static void onRegisterShaders(RegisterShadersEvent event) {
+        try {
+            event.registerShader(
+                    new ShaderInstance(event.getResourceProvider(), ENERGY_BARRIER_SHADER_ID, DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP),
+                    shader -> {
+                        energyBarrierShader = shader;
+                        ScmeShaderIntegration.applyToShader(shader);
+                    }
+            );
+        } catch (IOException e) {
+            Scme.LOGGER.warn("[SCME] Failed to load custom energy_barrier core shader; falling back to vanilla shader", e);
+        }
+    }
+
+    public static ShaderInstance getRawEnergyBarrierShader() {
+        return energyBarrierShader;
+    }
+
+    /**
+     * Returns the custom {@code scme:energy_barrier} core shader when available and no external
+     * Iris/Oculus shaderpack is overriding pipeline programs; otherwise falls back to vanilla's
+     * {@code position_color_tex_lightmap} shader for seamless shaderpack compatibility.
+     */
+    public static ShaderInstance getEnergyBarrierShader() {
+        ShaderInstance custom = energyBarrierShader;
+        if (custom != null && !ScmeShaderIntegration.isShaderPackInUse()) {
+            ScmeShaderIntegration.applyToShader(custom);
+            return custom;
+        }
+        ShaderInstance fallback = GameRenderer.getPositionColorTexLightmapShader();
+        ScmeShaderIntegration.applyToShader(fallback);
+        return fallback;
+    }
+
     public static RenderType getTranslucentBarrier(ResourceLocation texture) {
         return CACHED_TYPES.computeIfAbsent(texture, ArenaBorderRenderTypes::createBarrierRenderType);
     }
 
     private static RenderType createBarrierRenderType(ResourceLocation texture) {
+        boolean isIcon = BARRIER_ICONS_TEXTURE.equals(texture);
+        RenderStateShard.ShaderStateShard shaderShard = isIcon
+                ? POSITION_COLOR_TEX_LIGHTMAP_SHADER
+                : ENERGY_BARRIER_SHADER_SHARD;
         return create(
                 "scme_barrier_" + texture.getPath(),
                 DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP,
@@ -49,7 +100,7 @@ public abstract class ArenaBorderRenderTypes extends RenderType {
                 false,
                 true,
                 RenderType.CompositeState.builder()
-                        .setShaderState(POSITION_COLOR_TEX_LIGHTMAP_SHADER)
+                        .setShaderState(shaderShard)
                         .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
                         .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                         .setCullState(NO_CULL)

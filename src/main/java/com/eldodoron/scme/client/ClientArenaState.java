@@ -77,6 +77,12 @@ public final class ClientArenaState {
         activeZone = zone;
 
         Minecraft mc = Minecraft.getInstance();
+        double playerY = (mc != null && mc.player != null) ? mc.player.getY() : 64.0;
+        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(zone, playerY);
+        if (zone == null) {
+            com.eldodoron.Scme.client.shader.BayerChunkDissolveController.clear();
+        }
+
         if (mc != null && mc.level != null && mc.levelRenderer != null) {
             if (zone != null) {
                 lastUnlockedZone = null;
@@ -139,6 +145,8 @@ public final class ClientArenaState {
         activeZone = null;
         lastUnlockedZone = null;
         unlockTransitionTicks = 0;
+        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(null, 64.0);
+        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.clear();
     }
 
     public static void resetToDefaults() {
@@ -148,6 +156,8 @@ public final class ClientArenaState {
         hudVisible = true;
         debugOverlayVisible = false;
         outlineVisible = false;
+        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(null, 64.0);
+        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.clear();
     }
 
     /**

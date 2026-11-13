@@ -13,7 +13,7 @@ run/
 logs/
 *.log
 *.log.gz
-config/
+/config/
 
 ### AI & Assistant files ###
 .agents/

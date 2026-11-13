@@ -55,7 +55,7 @@ public final class NativeFallbackConfigScreen extends Screen {
         this.showOutlineOverlay = ClientArenaState.isOutlineVisible();
         this.enableCommands = ScmeConfig.COMMON_SPEC.isLoaded() && ScmeConfig.ENABLE_COMMANDS.get();
         this.considerAllStructures = ScmeConfig.COMMON_SPEC.isLoaded() && ScmeConfig.CONSIDER_ALL_STRUCTURES.get();
-        this.minHorizontalSpanSum = ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.get() : 100;
+        this.minHorizontalSpanSum = ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.get() : 0;
         this.borderStyle = com.eldodoron.Scme.core.ArenaBorderStyle.fromString(
                 ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.GLOBAL_BORDER_STYLE.get() : "off",
                 com.eldodoron.Scme.core.ArenaBorderStyle.OFF

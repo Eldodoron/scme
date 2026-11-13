@@ -348,4 +348,105 @@ public class ConsolidatedFeaturesVerificationTest {
             StructureArenaProfiles.register(StructureArenaProfiles.getBuiltInProfile("block_factorys_bosses:yeti_hideout"));
         }
     }
+
+    @Test
+    void testPriority3CoreShadersIrisUniformsAndBayerDissolve() throws Exception {
+        // 1. Verify energy_barrier.json, .vsh, and .fsh exist on classpath and declare all required uniforms
+        try (var jsonStream = getClass().getResourceAsStream("/assets/scme/shaders/core/energy_barrier.json");
+             var vshStream = getClass().getResourceAsStream("/assets/scme/shaders/core/energy_barrier.vsh");
+             var fshStream = getClass().getResourceAsStream("/assets/scme/shaders/core/energy_barrier.fsh")) {
+            assertNotNull(jsonStream, "energy_barrier.json must exist in assets/scme/shaders/core/");
+            assertNotNull(vshStream, "energy_barrier.vsh must exist in assets/scme/shaders/core/");
+            assertNotNull(fshStream, "energy_barrier.fsh must exist in assets/scme/shaders/core/");
+
+            String jsonText = new String(jsonStream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            String fshText = new String(fshStream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(jsonText.contains("scme_isInArena"), "Shader JSON must declare scme_isInArena uniform");
+            assertTrue(jsonText.contains("scme_arenaCenter"), "Shader JSON must declare scme_arenaCenter uniform");
+            assertTrue(jsonText.contains("scme_arenaRadius"), "Shader JSON must declare scme_arenaRadius uniform");
+            assertTrue(fshText.contains("hexGridMask"), "Fragment shader must implement procedural hex grid mask");
+        }
+
+        // 2. Verify ScmeShaderIntegration uniform state updates on lock and unlock
+        com.eldodoron.Scme.client.ClientArenaState.clear();
+        assertEquals(0, com.eldodoron.Scme.client.shader.ScmeShaderIntegration.getIsInArena());
+        assertFalse(com.eldodoron.Scme.client.shader.ScmeShaderIntegration.isShaderPackInUse());
+
+        ArenaZone testZone = new ArenaZone(
+                "boss_struct:cataclysm:burning_arena:0_0",
+                "Burning Arena",
+                net.minecraft.resources.ResourceLocation.parse("minecraft:the_nether"),
+                10, 20, 6, 8, ArenaShape.RECTANGLE,
+                96, 128, 112, 144, 40, 100, 12, false
+        );
+        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(testZone, 64.0);
+        var snap = com.eldodoron.Scme.client.shader.ScmeShaderIntegration.getUniformSnapshot();
+        assertEquals(1, snap.isInArena());
+        assertEquals((float) testZone.centerBlockX(), snap.centerX(), 0.001f);
+        assertEquals(70.0f, snap.centerY(), 0.001f); // (40 + 100) * 0.5
+        assertEquals((float) testZone.centerBlockZ(), snap.centerZ(), 0.001f);
+        assertEquals(112.0f, snap.radiusX(), 0.001f);
+        assertEquals(144.0f, snap.radiusZ(), 0.001f);
+
+        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(null, 64.0);
+        assertEquals(0, com.eldodoron.Scme.client.shader.ScmeShaderIntegration.getIsInArena());
+        assertEquals(0.0f, com.eldodoron.Scme.client.shader.ScmeShaderIntegration.getArenaRadiusX(), 0.001f);
+
+        // 3. Verify 4x4 Bayer Matrix bijection, periodicity, and chunk dissolve progression
+        java.util.Set<Integer> seenIndices = new java.util.HashSet<>();
+        for (int y = 0; y < 4; y++) {
+            for (int x = 0; x < 4; x++) {
+                int idx = com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getBayerIndex(x, y);
+                assertTrue(idx >= 0 && idx < 16, "Bayer index must be in [0, 15]");
+                seenIndices.add(idx);
+                assertEquals(idx, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getBayerIndex(x + 4, y + 4));
+                assertEquals(idx, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getBayerIndex(x - 4, y - 4));
+            }
+        }
+        assertEquals(16, seenIndices.size(), "4x4 Bayer matrix must contain all 16 unique values 0..15");
+
+        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.clear();
+        assertEquals(1.0f, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getChunkDissolveProgress(5, 5, 0.0f));
+
+        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.onChunkLoaded(5, 5);
+        assertEquals(0.0f, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getChunkDissolveProgress(5, 5, 0.0f), 0.001f);
+
+        // At 0.0 progress, 0 of 16 pixels in the 4x4 block are kept
+        int keptAtZero = 0;
+        for (int y = 0; y < 4; y++) {
+            for (int x = 0; x < 4; x++) {
+                if (com.eldodoron.Scme.client.shader.BayerChunkDissolveController.shouldKeepPixel(5, 5, x, y, 0.0f)) {
+                    keptAtZero++;
+                }
+            }
+        }
+        assertEquals(0, keptAtZero, "At 0% dissolve progress, all 16 Bayer pixels must be discarded");
+
+        // Advance half duration (6 of 12 ticks) -> exactly 8 of 16 pixels kept
+        for (int i = 0; i < 6; i++) {
+            com.eldodoron.Scme.client.shader.BayerChunkDissolveController.onClientTick();
+        }
+        assertEquals(0.5f, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getChunkDissolveProgress(5, 5, 0.0f), 0.001f);
+        int keptAtHalf = 0;
+        for (int y = 0; y < 4; y++) {
+            for (int x = 0; x < 4; x++) {
+                if (com.eldodoron.Scme.client.shader.BayerChunkDissolveController.shouldKeepPixel(5, 5, x, y, 0.0f)) {
+                    keptAtHalf++;
+                }
+            }
+        }
+        assertEquals(8, keptAtHalf, "At 50% dissolve progress, exactly 8 of 16 Bayer pixels must be kept");
+
+        // Advance remaining 6 ticks -> chunk settles at 1.0f and does not re-dissolve on reload
+        for (int i = 0; i < 6; i++) {
+            com.eldodoron.Scme.client.shader.BayerChunkDissolveController.onClientTick();
+        }
+        assertEquals(1.0f, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getChunkDissolveProgress(5, 5, 0.0f), 0.001f);
+        assertEquals(0, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getActiveFadingChunkCount());
+
+        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.onChunkLoaded(5, 5);
+        assertEquals(1.0f, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getChunkDissolveProgress(5, 5, 0.0f),
+                "Settled arena chunk must not re-dissolve on subsequent packet updates");
+        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.clear();
+    }
 }

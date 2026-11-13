@@ -44,9 +44,11 @@ public class Scme {
             ClientEvents.registerConfigScreen(modContainer);
             modEventBus.addListener(ClientEvents::registerKeyMappings);
             modEventBus.addListener(ClientEvents::registerGuiLayers);
+            modEventBus.addListener(com.eldodoron.Scme.client.border.ArenaBorderRenderTypes::onRegisterShaders);
             NeoForge.EVENT_BUS.addListener(ClientEvents::onClientTick);
             NeoForge.EVENT_BUS.addListener(ClientEvents::onDebugText);
             NeoForge.EVENT_BUS.addListener(ClientEvents::onClientLogout);
+            NeoForge.EVENT_BUS.addListener(ClientEvents::onChunkLoad);
             NeoForge.EVENT_BUS.addListener(com.eldodoron.Scme.client.ArenaOutlineRenderer::onRenderLevelStage);
             NeoForge.EVENT_BUS.addListener(com.eldodoron.Scme.client.border.ArenaBorderRenderer::onRenderLevelStage);
         }
