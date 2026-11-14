@@ -47,7 +47,8 @@ void main() {
     float fresnel = pow(1.0 - clamp(abs(viewDir.z), 0.0, 1.0), 2.0) * 0.22;
 
     vec3 finalRgb = clamp(base.rgb + base.rgb * (hexLine * 0.18 + fresnel), 0.0, 1.0);
-    float finalAlpha = clamp(base.a + base.a * (hexLine * 0.10 + fresnel * 0.5), 0.0, 1.0);
+    float uniformKeepAlive = (float(scme_isInArena) + scme_arenaCenter.x + scme_arenaRadius.x) * 0.0;
+    float finalAlpha = clamp(base.a + base.a * (hexLine * 0.10 + fresnel * 0.5) + uniformKeepAlive, 0.0, 1.0);
 
     fragColor = vec4(finalRgb, finalAlpha);
 }

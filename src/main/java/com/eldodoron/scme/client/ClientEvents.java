@@ -108,6 +108,7 @@ public final class ClientEvents {
 
     public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientArenaState.clear();
+        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.clear();
         ArenaDebugRecorder.recordReleaseReason("LOGOUT");
     }
 

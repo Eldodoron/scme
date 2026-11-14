@@ -47,6 +47,11 @@ public final class ArenaDetector {
     private ArenaDetector() {
     }
 
+    /** Evicts cached structure bounding boxes (called on server shutdown to avoid leaking across worlds). */
+    public static void clearStructureBoxCache() {
+        ACTIVE_STRUCTURE_BOXES.clear();
+    }
+
     public static void cacheStructureBox(String zoneId, BoundingBox box) {
         if (zoneId != null && box != null) {
             ACTIVE_STRUCTURE_BOXES.put(zoneId, box);
@@ -589,8 +594,10 @@ public final class ArenaDetector {
 
     private static final long BOSS_GRACE_PERIOD_MS = 10_000L;
     private record BossPresenceRecord(long timestamp, String entityInfo, ResourceLocation dimensionId) {}
+    private record StructureScanStamp(long gameTime, int chunkX, int chunkZ) {}
     private static final Map<String, BossPresenceRecord> RECENT_BOSS_PRESENCE = new ConcurrentHashMap<>();
     private static final Map<UUID, String> PLAYER_BOSS_MATCHES = new ConcurrentHashMap<>();
+    private static final Map<UUID, StructureScanStamp> LAST_STRUCTURE_SCAN = new ConcurrentHashMap<>();
     private static volatile String lastGlobalBossMatchedEntity = "NONE";
 
     public static String getBossMatchedEntity(UUID playerUuid) {
@@ -622,6 +629,7 @@ public final class ArenaDetector {
     public static void clearPlayerBossState(UUID playerUuid) {
         if (playerUuid != null) {
             PLAYER_BOSS_MATCHES.remove(playerUuid);
+            LAST_STRUCTURE_SCAN.remove(playerUuid);
         }
     }
 
@@ -737,6 +745,7 @@ public final class ArenaDetector {
     public static void clearRecentBossPresence() {
         RECENT_BOSS_PRESENCE.clear();
         PLAYER_BOSS_MATCHES.clear();
+        LAST_STRUCTURE_SCAN.clear();
         lastGlobalBossMatchedEntity = "NONE";
     }
 
@@ -890,12 +899,24 @@ public final class ArenaDetector {
                 return Optional.empty();
             }
 
+            UUID playerUuid = player.getUUID();
+            long gameTime = level.getGameTime();
+            StructureScanStamp prevScan = LAST_STRUCTURE_SCAN.get(playerUuid);
+            if (prevScan != null
+                    && prevScan.chunkX() == centerChunkX
+                    && prevScan.chunkZ() == centerChunkZ
+                    && (gameTime - prevScan.gameTime()) >= 0L
+                    && (gameTime - prevScan.gameTime()) < 4L) {
+                return Optional.empty();
+            }
+            LAST_STRUCTURE_SCAN.put(playerUuid, new StructureScanStamp(gameTime, centerChunkX, centerChunkZ));
+
             Registry<Structure> structureRegistry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
             it.unimi.dsi.fastutil.longs.LongSet evaluatedStarts = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 
-            // Item 3: Check current chunk and neighboring chunks in radius 2 (5x5 chunks) to cover modded structures
-            // with incomplete chunk references (e.g. TLC Lost Castle southern boundary)
-            for (int r = 0; r <= 2; r++) {
+            // Scan loaded chunks up to 8 chunks out so structures with customChunkRadiusX > 2
+            // (e.g. Frostmaw Lair R=5) are discovered as soon as the player crosses the green Enter Box.
+            for (int r = 0; r <= 8; r++) {
                 for (int dx = -r; dx <= r; dx++) {
                     for (int dz = -r; dz <= r; dz++) {
                         if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
@@ -972,15 +993,6 @@ public final class ArenaDetector {
                                 }
                                 StructureArenaProfiles.Profile profile = StructureArenaProfiles.getOrInferProfile(structId, box);
 
-                                int hPad = profile.horizontalEnterPaddingBlocks();
-                                int vPad = profile.verticalEnterPaddingBlocks();
-                                int skyPad = profile.verticalEnterPaddingBlocks() + profile.extraSkyHeadroomBlocks();
-
-                                // Item 3: Check if inside full structure bounding box (+ padding) — eliminates dead corridors & courtyard gaps
-                                if (!isInsideBox3D(box, playerPos, hPad, vPad, skyPad)) {
-                                    continue;
-                                }
-
                                 BlockPos center = box.getCenter();
                                 int cx = SectionPos.blockToSectionCoord(center.getX());
                                 int cz = SectionPos.blockToSectionCoord(center.getZ());
@@ -990,6 +1002,26 @@ public final class ArenaDetector {
                                 if (mode == ArenaActivationMode.Mode.DISABLED) {
                                     continue;
                                 }
+
+                                int minRadius = ScmeConfig.COMMON_SPEC.isLoaded()
+                                        ? ScmeConfig.BOSS_STRUCTURE_MIN_CHUNK_RADIUS.get()
+                                        : 3;
+
+                                ArenaZone zone = StructureArenaProfiles.createZoneForStructure(
+                                        dimId,
+                                        structId,
+                                        box,
+                                        minRadius
+                                );
+                                // Gate entry on the exact green Enter Box boundary (zone.shouldActivate)
+                                // so visual enter borders always match the true activation boundary.
+                                if (!zone.shouldActivate(px, py, pz)) {
+                                    continue;
+                                }
+
+                                int hPad = profile.horizontalEnterPaddingBlocks();
+                                int vPad = profile.verticalEnterPaddingBlocks();
+                                int skyPad = profile.verticalEnterPaddingBlocks() + profile.extraSkyHeadroomBlocks();
 
                                 AABB structureAabb = new AABB(
                                         box.minX() - Math.max(hPad, 32.0),
@@ -1018,19 +1050,7 @@ public final class ArenaDetector {
                                     continue;
                                 }
 
-                                int minRadius = ScmeConfig.COMMON_SPEC.isLoaded()
-                                        ? ScmeConfig.BOSS_STRUCTURE_MIN_CHUNK_RADIUS.get()
-                                        : 3;
-
-                                ArenaZone zone = StructureArenaProfiles.createZoneForStructure(
-                                        dimId,
-                                        structId,
-                                        box,
-                                        minRadius
-                                );
-                                if (zone.shouldActivate(px, py, pz)) {
-                                    return Optional.of(zone);
-                                }
+                                return Optional.of(zone);
                             }
                         }
                     }

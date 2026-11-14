@@ -497,11 +497,14 @@ public final class ArenaActivationMode {
         if (structPath.contains("soul_black_smith")) {
             return entityPath.contains("monstrosity") || simpleClass.contains("monstrosity");
         }
-        if (structPath.contains("cursed_pyramid") || structPath.contains("frosted_prison")) {
+        if (structPath.contains("frosted_prison")) {
             return entityPath.contains("maledictus") || simpleClass.contains("maledictus");
         }
+        if (structPath.contains("cursed_pyramid")) {
+            return entityPath.contains("ancient_remnant") || simpleClass.contains("ancient_remnant");
+        }
         if (structPath.contains("acropolis")) {
-            return entityPath.contains("remnant") || simpleClass.contains("remnant");
+            return entityPath.contains("scyll") || simpleClass.contains("scyll");
         }
         if (structPath.contains("ruined_citadel")) {
             return entityPath.contains("ender_guardian") || entityPath.contains("ender_golem")

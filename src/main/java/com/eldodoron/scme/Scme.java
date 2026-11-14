@@ -79,7 +79,16 @@ public class Scme {
             ArenaLockManager.clearAll();
             WaveLoadingController.clear();
             ArenaDetector.clearRecentBossPresence();
+            ArenaDetector.clearStructureBoxCache();
             ArenaActivationMode.resetRuntimeOverrides();
+        }
+
+        @SubscribeEvent
+        public static void onPlayerLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+            java.util.UUID uuid = event.getEntity().getUUID();
+            ArenaLockManager.clearPlayerState(uuid);
+            WaveLoadingController.removeTransition(uuid);
+            ArenaDetector.clearPlayerBossState(uuid);
         }
 
         @SubscribeEvent
