@@ -1,5 +1,12 @@
 # Changelog for SCME Mod (Multiplayer Performance Enhancements)
 
+## 2.1.0-beta.2 (2026-11-16) – ChunkMap / DistanceManager Desync Hardening
+
+- **Unknown-player tracking guard (`ChunkMapMixin`)**
+  - Switched `Scme$onMovePlayerAfterEntityLoop` (`ChunkMap#move`) from `this.playerMap.ignored(player)` to `this.playerMap.ignoredOrUnknown(player)` and gated `DistanceManager` / `PlayerMap` updates on `playerMap.getAllPlayers().contains(player)` so untracked or already-removed players are not added to or removed from `DistanceManager.playersPerChunk`.
+- **`DistanceManager.removePlayer` NPE guard (`DistanceManagerMixin`)**
+  - Added a `@Inject(method = "removePlayer", at = @At("HEAD"), cancellable = true)` guard in `DistanceManagerMixin` that checks `playersPerChunk.get(chunkKey) == null` and logs a warning instead of dereferencing `null`, preventing `NullPointerException` movement locks in `ChunkMap#move` and server crashes in `ChunkMap#updatePlayerStatus` on `/kill`, dimension change, or disconnect even when external mods (e.g. C2ME) desynchronize `playersPerChunk`.
+
 ## 2026-11-14 – Multiplayer / Server‑Friendly Fixes
 
 - **Per‑player arena tickets**

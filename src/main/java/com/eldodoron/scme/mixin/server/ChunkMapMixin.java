@@ -139,45 +139,42 @@ public abstract class ChunkMapMixin {
             WaveLoadingController.removeTransition(uuid);
             SectionPos oldSectionPos = player.getLastSectionPos();
             SectionPos arenaCenterPos = targetLock.centerSectionPos();
-            boolean wasIgnored = this.playerMap.ignored(player);
+            boolean inPlayerMap = this.playerMap.getAllPlayers().contains(player);
+            boolean wasIgnored = this.playerMap.ignoredOrUnknown(player);
             boolean shouldSkip = this.skipPlayer(player);
             boolean chunkChanged = oldSectionPos.x() != arenaCenterPos.x() || oldSectionPos.z() != arenaCenterPos.z();
             boolean sectionChanged = oldSectionPos.asLong() != arenaCenterPos.asLong();
 
             // If transitioning into the arena (or changing spectator status), move tickets once to Arena Center
-            if (!targetLock.equals(previousLock) || sectionChanged || wasIgnored != shouldSkip) {
+            if (!targetLock.equals(previousLock) || sectionChanged || (inPlayerMap && wasIgnored != shouldSkip)) {
                 ArenaLockManager.putActiveLock(uuid, targetLock);
                 player.setLastSectionPos(arenaCenterPos);
 
                 int effectiveRadius = targetLock.chunkTrackingRadius();
                 Scme$updateArenaTicket(uuid, targetLock);
 
-                if (chunkChanged) {
-                    // Remove old 2D chunk entry BEFORE adding new one so same-XZ section Y changes never wipe the entry
-                    if (!wasIgnored) {
-                        try {
+                if (inPlayerMap) {
+                    if (chunkChanged) {
+                        // Remove old 2D chunk entry BEFORE adding new one so same-XZ section Y changes never wipe the entry
+                        if (!wasIgnored) {
                             this.getDistanceManager().removePlayer(oldSectionPos, player);
-                        } catch (NullPointerException ignored) {
                         }
-                    }
-                    if (!shouldSkip) {
-                        this.getDistanceManager().addPlayer(arenaCenterPos, player);
-                    }
-                } else if (wasIgnored != shouldSkip) {
-                    if (!wasIgnored && shouldSkip) {
-                        try {
+                        if (!shouldSkip) {
+                            this.getDistanceManager().addPlayer(arenaCenterPos, player);
+                        }
+                    } else if (wasIgnored != shouldSkip) {
+                        if (!wasIgnored && shouldSkip) {
                             this.getDistanceManager().removePlayer(arenaCenterPos, player);
-                        } catch (NullPointerException ignored) {
+                        } else if (wasIgnored && !shouldSkip) {
+                            this.getDistanceManager().addPlayer(arenaCenterPos, player);
                         }
-                    } else if (wasIgnored && !shouldSkip) {
-                        this.getDistanceManager().addPlayer(arenaCenterPos, player);
                     }
-                }
-                if (!wasIgnored && shouldSkip) {
-                    this.playerMap.ignorePlayer(player);
-                }
-                if (wasIgnored && !shouldSkip) {
-                    this.playerMap.unIgnorePlayer(player);
+                    if (!wasIgnored && shouldSkip) {
+                        this.playerMap.ignorePlayer(player);
+                    }
+                    if (wasIgnored && !shouldSkip) {
+                        this.playerMap.unIgnorePlayer(player);
+                    }
                 }
 
                 // Ensure client chunk cache radius & center can hold the full Arena even if client RD is 2
