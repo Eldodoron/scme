@@ -8,6 +8,7 @@ import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
@@ -32,6 +33,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class SodiumRenderSectionManagerMixin {
 
     @Shadow
+    @Final
     private int renderDistance;
 
     @Shadow
@@ -57,20 +59,23 @@ public abstract class SodiumRenderSectionManagerMixin {
                 Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
                 startDist = Math.max(startDist, prev.farCornerDistanceBlocks(cam.x, cam.z) + 32.0F);
             }
-            float progress = ClientArenaState.getUnlockTransitionProgress(0.0F);
+            float partialTick = (mc != null && mc.getTimer() != null)
+                    ? mc.getTimer().getGameTimeDeltaPartialTick(true)
+                    : 0.0F;
+            float progress = ClientArenaState.getUnlockTransitionProgress(partialTick);
             return Mth.lerp(progress, startDist, normalBlocks);
         }
         return normalBlocks;
     }
 
-    @Inject(method = "getRenderDistance", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getRenderDistance", at = @At("HEAD"), cancellable = true, require = 0)
     private void Scme$expandSodiumRenderDistance(CallbackInfoReturnable<Float> cir) {
         if (ClientArenaState.getActiveZone() != null || ClientArenaState.isUnlockTransitionActive()) {
             cir.setReturnValue(Scme$computeArenaEnvelopeDistance());
         }
     }
 
-    @Inject(method = "getSearchDistance", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getSearchDistance", at = @At("HEAD"), cancellable = true, require = 0)
     private void Scme$expandSodiumSearchDistance(CallbackInfoReturnable<Float> cir) {
         float dist = Scme$computeArenaEnvelopeDistance();
         ArenaDebugRecorder.recordSodiumSearchDistance(dist);
@@ -79,7 +84,7 @@ public abstract class SodiumRenderSectionManagerMixin {
         }
     }
 
-    @Inject(method = "isSectionVisible", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "isSectionVisible", at = @At("HEAD"), cancellable = true, require = 0)
     private void Scme$keepEntitiesVisibleOutsideCompiledSections(
             int x, int y, int z, CallbackInfoReturnable<Boolean> cir
     ) {

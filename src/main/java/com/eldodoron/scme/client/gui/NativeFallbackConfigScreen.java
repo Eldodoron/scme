@@ -166,7 +166,7 @@ public final class NativeFallbackConfigScreen extends Screen {
 
         this.addRenderableWidget(CycleButton.builder((Double val) -> Component.literal((int) Math.round(val * 100) + "%"))
                 .withValues(List.of(0.2, 0.4, 0.6, 0.8, 1.0))
-                .withInitialValue(Math.round(this.borderAlpha * 5.0) / 5.0)
+                .withInitialValue(Math.clamp(Math.round(this.borderAlpha * 5.0) / 5.0, 0.2, 1.0))
                 .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.borders.global_alpha.tooltip")))
                 .create(centerX - buttonWidth / 2 + halfWidth + 4, startY + spacing * 7, halfWidth, buttonHeight,
                         Component.translatable("config.scme.borders.global_alpha"),
@@ -186,24 +186,26 @@ public final class NativeFallbackConfigScreen extends Screen {
     }
 
     private void saveChanges() {
-        ClientArenaState.setHudVisible(this.showHudBadge);
-        ClientArenaState.setDebugOverlayVisible(this.showTelemetryOverlay);
-        ClientArenaState.setOutlineVisible(this.showOutlineOverlay);
-        ConfigPersistenceManager.saveGlobalMode(this.globalMode);
+        ConfigPersistenceManager.runBatched(() -> {
+            ClientArenaState.setHudVisible(this.showHudBadge);
+            ClientArenaState.setDebugOverlayVisible(this.showTelemetryOverlay);
+            ClientArenaState.setOutlineVisible(this.showOutlineOverlay);
+            ConfigPersistenceManager.saveGlobalMode(this.globalMode);
 
-        if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-            ScmeConfig.ENABLED.set(this.enabled);
-            ScmeConfig.EXPAND_FOG_AND_DEPTH_ENVELOPE.set(this.clearFog);
-            ScmeConfig.SHOW_HUD_INDICATOR.set(this.showHudBadge);
-            ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.set(this.expandEntityTracking);
-            ScmeConfig.SEND_CHAT_NOTIFICATIONS.set(this.sendChatNotifications);
-            ScmeConfig.ENABLE_COMMANDS.set(this.enableCommands);
-            ScmeConfig.CONSIDER_ALL_STRUCTURES.set(this.considerAllStructures);
-            ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.set(this.minHorizontalSpanSum);
-            ScmeConfig.GLOBAL_BORDER_STYLE.set(this.borderStyle.id());
-            ScmeConfig.GLOBAL_BORDER_ALPHA.set(this.borderAlpha);
-            ScmeConfig.COMMON_SPEC.save();
-        }
+            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                ScmeConfig.ENABLED.set(this.enabled);
+                ScmeConfig.EXPAND_FOG_AND_DEPTH_ENVELOPE.set(this.clearFog);
+                ScmeConfig.SHOW_HUD_INDICATOR.set(this.showHudBadge);
+                ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.set(this.expandEntityTracking);
+                ScmeConfig.SEND_CHAT_NOTIFICATIONS.set(this.sendChatNotifications);
+                ScmeConfig.ENABLE_COMMANDS.set(this.enableCommands);
+                ScmeConfig.CONSIDER_ALL_STRUCTURES.set(this.considerAllStructures);
+                ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.set(this.minHorizontalSpanSum);
+                ScmeConfig.GLOBAL_BORDER_STYLE.set(this.borderStyle.id());
+                ScmeConfig.GLOBAL_BORDER_ALPHA.set(this.borderAlpha);
+                ConfigPersistenceManager.markTomlDirty();
+            }
+        });
 
         ArenaDetector.reloadConfigArenas();
         refreshLocalServerPlayers();

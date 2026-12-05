@@ -4,11 +4,11 @@ import com.eldodoron.Scme.Scme;
 import com.eldodoron.Scme.config.ScmeConfig;
 import net.minecraft.world.entity.LivingEntity;
 
-import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Defines global and per-target (per-area / per-mod / per-entity) activation modes
@@ -88,9 +88,20 @@ public final class ArenaActivationMode {
             "block_factorys_bosses:yeti_hideout", Mode.BOSS_ONLY,
             "block_factorys_bosses:kraken_ship", Mode.BOSS_ONLY
     );
-    private static final Map<String, Mode> AREA_MODES = new ConcurrentHashMap<>(DEFAULT_AREA_MODES);
-    private static final Map<String, Mode> MOD_MODES = new ConcurrentHashMap<>();
-    private static final Set<String> DISABLED_ENTITIES = ConcurrentHashMap.newKeySet();
+    private record RulesSnapshot(
+            Map<String, Mode> areaModes,
+            Map<String, Mode> modModes,
+            Set<String> disabledEntities
+    ) {
+        static final RulesSnapshot DEFAULTS = new RulesSnapshot(
+                DEFAULT_AREA_MODES,
+                Map.of(),
+                Set.of()
+        );
+    }
+
+    private static volatile RulesSnapshot rulesSnapshot = RulesSnapshot.DEFAULTS;
+    private static final Object RULES_LOAD_LOCK = new Object();
     private static volatile boolean rulesLoaded = false;
 
     private ArenaActivationMode() {
@@ -139,80 +150,104 @@ public final class ArenaActivationMode {
     }
 
     public static void reloadFromConfig() {
-        rulesLoaded = false;
-        ensureRulesLoaded();
+        synchronized (RULES_LOAD_LOCK) {
+            loadRulesIntoSnapshot();
+        }
+        ArenaDetector.bumpConfigVersion();
     }
 
     private static void ensureRulesLoaded() {
         if (rulesLoaded) {
             return;
         }
+        synchronized (RULES_LOAD_LOCK) {
+            if (rulesLoaded) {
+                return;
+            }
+            loadRulesIntoSnapshot();
+        }
+    }
+
+    private static void loadRulesIntoSnapshot() {
         try {
             if (!ScmeConfig.COMMON_SPEC.isLoaded()) {
                 return;
             }
-            rulesLoaded = true;
-            AREA_MODES.clear();
-            AREA_MODES.putAll(DEFAULT_AREA_MODES);
-            MOD_MODES.clear();
-            DISABLED_ENTITIES.clear();
+            Map<String, Mode> stagedAreaModes = new HashMap<>(DEFAULT_AREA_MODES);
+            Map<String, Mode> stagedModModes = new HashMap<>();
+            Set<String> stagedDisabledEntities = new HashSet<>();
 
-            for (String raw : ScmeConfig.PER_TARGET_MODE_RULES.get()) {
+            java.util.List<? extends String> rawRules = ScmeConfig.PER_TARGET_MODE_RULES.get();
+            if (rawRules == null) {
+                rawRules = java.util.Collections.emptyList();
+            }
+            for (String raw : rawRules) {
                 if (raw == null || raw.isBlank()) continue;
                 String[] parts = raw.split("=");
                 if (parts.length != 2) continue;
                 String key = parts[0].trim().toLowerCase(Locale.ROOT);
                 String val = parts[1].trim().toLowerCase(Locale.ROOT);
+                if (key.isEmpty() || val.isEmpty()) continue;
 
                 if (key.startsWith("entity:")) {
                     String entityKey = key.substring("entity:".length()).trim();
+                    if (entityKey.isEmpty()) continue;
                     Mode mode = Mode.fromString(val, Mode.BOSS_ONLY);
                     if (mode == Mode.DISABLED) {
-                        DISABLED_ENTITIES.add(entityKey);
+                        stagedDisabledEntities.add(entityKey);
                         String alias = getModOrStructureAlias(entityKey);
-                        if (alias != null) DISABLED_ENTITIES.add(alias);
+                        if (alias != null) stagedDisabledEntities.add(alias);
                     } else {
-                        DISABLED_ENTITIES.remove(entityKey);
+                        stagedDisabledEntities.remove(entityKey);
                         String alias = getModOrStructureAlias(entityKey);
-                        if (alias != null) DISABLED_ENTITIES.remove(alias);
+                        if (alias != null) stagedDisabledEntities.remove(alias);
                     }
                 } else if (key.startsWith("mod:")) {
                     String modId = key.substring("mod:".length()).trim();
+                    if (modId.isEmpty()) continue;
                     if (val.equals("follow_global") || val.equals("default")) {
-                        MOD_MODES.remove(modId);
+                        stagedModModes.remove(modId);
                         String alias = getModOrStructureAlias(modId);
-                        if (alias != null) MOD_MODES.remove(alias);
+                        if (alias != null) stagedModModes.remove(alias);
                     } else {
                         Mode mode = Mode.fromString(val, Mode.ALWAYS_ON_ENTER);
-                        MOD_MODES.put(modId, mode);
+                        stagedModModes.put(modId, mode);
                         String alias = getModOrStructureAlias(modId);
-                        if (alias != null) MOD_MODES.put(alias, mode);
+                        if (alias != null) stagedModModes.put(alias, mode);
                     }
                 } else if (key.startsWith("area:")) {
                     String areaId = key.substring("area:".length()).trim();
+                    if (areaId.isEmpty()) continue;
                     if (val.equals("follow_global") || val.equals("default")) {
-                        AREA_MODES.remove(areaId);
+                        stagedAreaModes.remove(areaId);
                         String alias = getModOrStructureAlias(areaId);
-                        if (alias != null) AREA_MODES.remove(alias);
+                        if (alias != null) stagedAreaModes.remove(alias);
                     } else {
                         Mode mode = Mode.fromString(val, Mode.ALWAYS_ON_ENTER);
-                        AREA_MODES.put(areaId, mode);
+                        stagedAreaModes.put(areaId, mode);
                         String alias = getModOrStructureAlias(areaId);
-                        if (alias != null) AREA_MODES.put(alias, mode);
+                        if (alias != null) stagedAreaModes.put(alias, mode);
                     }
                 } else {
                     if (val.equals("follow_global") || val.equals("default")) {
-                        AREA_MODES.remove(key);
+                        stagedAreaModes.remove(key);
                         String alias = getModOrStructureAlias(key);
-                        if (alias != null) AREA_MODES.remove(alias);
+                        if (alias != null) stagedAreaModes.remove(alias);
                     } else {
                         Mode mode = Mode.fromString(val, Mode.ALWAYS_ON_ENTER);
-                        AREA_MODES.put(key, mode);
+                        stagedAreaModes.put(key, mode);
                         String alias = getModOrStructureAlias(key);
-                        if (alias != null) AREA_MODES.put(alias, mode);
+                        if (alias != null) stagedAreaModes.put(alias, mode);
                     }
                 }
             }
+
+            rulesSnapshot = new RulesSnapshot(
+                    Map.copyOf(stagedAreaModes),
+                    Map.copyOf(stagedModModes),
+                    Set.copyOf(stagedDisabledEntities)
+            );
+            rulesLoaded = true;
         } catch (Exception e) {
             Scme.LOGGER.warn("Failed to parse per_target_mode_rules from config", e);
         }
@@ -230,79 +265,109 @@ public final class ArenaActivationMode {
 
     public static void setGlobalMode(Mode mode) {
         runtimeGlobalModeOverride = mode;
+        ArenaDetector.bumpConfigVersion();
     }
 
     public static void resetRuntimeOverrides() {
-        runtimeGlobalModeOverride = null;
-        AREA_MODES.clear();
-        AREA_MODES.putAll(DEFAULT_AREA_MODES);
-        MOD_MODES.clear();
-        DISABLED_ENTITIES.clear();
-        rulesLoaded = false;
-        if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-            ensureRulesLoaded();
+        synchronized (RULES_LOAD_LOCK) {
+            runtimeGlobalModeOverride = null;
+            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                loadRulesIntoSnapshot();
+            } else {
+                rulesSnapshot = RulesSnapshot.DEFAULTS;
+                rulesLoaded = false;
+            }
         }
+        ArenaDetector.bumpConfigVersion();
     }
 
     public static void setAreaMode(String areaOrStructureId, Mode mode) {
-        ensureRulesLoaded();
-        String key = areaOrStructureId.trim().toLowerCase(Locale.ROOT);
-        String alias = getModOrStructureAlias(key);
-        if (mode == null) {
-            AREA_MODES.remove(key);
-            if (alias != null) AREA_MODES.remove(alias);
-        } else {
-            AREA_MODES.put(key, mode);
-            if (alias != null) AREA_MODES.put(alias, mode);
+        if (areaOrStructureId == null || areaOrStructureId.isBlank()) {
+            return;
         }
+        synchronized (RULES_LOAD_LOCK) {
+            ensureRulesLoaded();
+            String key = areaOrStructureId.trim().toLowerCase(Locale.ROOT);
+            String alias = getModOrStructureAlias(key);
+            RulesSnapshot current = rulesSnapshot;
+            Map<String, Mode> updated = new HashMap<>(current.areaModes());
+            if (mode == null) {
+                updated.remove(key);
+                if (alias != null) updated.remove(alias);
+            } else {
+                updated.put(key, mode);
+                if (alias != null) updated.put(alias, mode);
+            }
+            rulesSnapshot = new RulesSnapshot(Map.copyOf(updated), current.modModes(), current.disabledEntities());
+        }
+        ArenaDetector.bumpConfigVersion();
     }
 
     public static void setModMode(String modId, Mode mode) {
-        ensureRulesLoaded();
-        String key = modId.trim().toLowerCase(Locale.ROOT);
-        String alias = getModOrStructureAlias(key);
-        if (mode == null) {
-            MOD_MODES.remove(key);
-            if (alias != null) MOD_MODES.remove(alias);
-        } else {
-            MOD_MODES.put(key, mode);
-            if (alias != null) MOD_MODES.put(alias, mode);
+        if (modId == null || modId.isBlank()) {
+            return;
         }
+        synchronized (RULES_LOAD_LOCK) {
+            ensureRulesLoaded();
+            String key = modId.trim().toLowerCase(Locale.ROOT);
+            String alias = getModOrStructureAlias(key);
+            RulesSnapshot current = rulesSnapshot;
+            Map<String, Mode> updated = new HashMap<>(current.modModes());
+            if (mode == null) {
+                updated.remove(key);
+                if (alias != null) updated.remove(alias);
+            } else {
+                updated.put(key, mode);
+                if (alias != null) updated.put(alias, mode);
+            }
+            rulesSnapshot = new RulesSnapshot(current.areaModes(), Map.copyOf(updated), current.disabledEntities());
+        }
+        ArenaDetector.bumpConfigVersion();
     }
 
     public static void setEntityEnabled(String entityId, boolean enabled) {
-        ensureRulesLoaded();
-        String key = entityId.trim().toLowerCase(Locale.ROOT);
-        String alias = getModOrStructureAlias(key);
-        if (enabled) {
-            DISABLED_ENTITIES.remove(key);
-            if (alias != null) {
-                DISABLED_ENTITIES.remove(alias);
-            }
-        } else {
-            DISABLED_ENTITIES.add(key);
-            if (alias != null) {
-                DISABLED_ENTITIES.add(alias);
-            }
+        if (entityId == null || entityId.isBlank()) {
+            return;
         }
+        synchronized (RULES_LOAD_LOCK) {
+            ensureRulesLoaded();
+            String key = entityId.trim().toLowerCase(Locale.ROOT);
+            String alias = getModOrStructureAlias(key);
+            RulesSnapshot current = rulesSnapshot;
+            Set<String> updated = new HashSet<>(current.disabledEntities());
+            if (enabled) {
+                updated.remove(key);
+                if (alias != null) {
+                    updated.remove(alias);
+                }
+            } else {
+                updated.add(key);
+                if (alias != null) {
+                    updated.add(alias);
+                }
+            }
+            rulesSnapshot = new RulesSnapshot(current.areaModes(), current.modModes(), Set.copyOf(updated));
+        }
+        ArenaDetector.bumpConfigVersion();
     }
 
     public static boolean isEntityEnabled(String entityRegistryId, String entityClassName) {
         ensureRulesLoaded();
+        Set<String> disabledEntities = rulesSnapshot.disabledEntities();
         String lowerId = entityRegistryId != null ? entityRegistryId.toLowerCase(Locale.ROOT) : "";
         String lowerClass = entityClassName != null ? entityClassName.toLowerCase(Locale.ROOT) : "";
 
         if (!lowerId.isEmpty()) {
-            if (DISABLED_ENTITIES.contains(lowerId)) {
+            if (disabledEntities.contains(lowerId)) {
                 return false;
             }
             String alias = getModOrStructureAlias(lowerId);
-            if (alias != null && DISABLED_ENTITIES.contains(alias)) {
+            if (alias != null && disabledEntities.contains(alias)) {
                 return false;
             }
         }
 
-        for (String disabled : DISABLED_ENTITIES) {
+        for (String disabled : disabledEntities) {
             if (disabled.contains(":")) {
                 if (!lowerId.isEmpty()) {
                     if (lowerId.equals(disabled)) {
@@ -357,46 +422,56 @@ public final class ArenaActivationMode {
             idPath = idPath.substring(colon + 1);
         }
 
-        // Explicitly exclude non-boss summons, minions, decorative props, and appendages
+        // Explicitly exclude non-boss summons, minions, decorative props, projectiles, and appendages
+        // IMPORTANT: Exclude non-boss guards (e.g. FlamingSkeletonGuardFireballEntity) WITHOUT rejecting guardians
+        // (ChaosGuardian, DraconicGuardian, EnderGuardianEntity, ElderGuardian).
+        boolean isNonBossGuard = (simpleClass.contains("guard") && !simpleClass.contains("guardian"))
+                || idPath.equals("guard") || idPath.startsWith("guard_")
+                || idPath.endsWith("_guard") || idPath.contains("_guard_");
         if (idPath.contains("tentacle") || idPath.contains("cannon") || idPath.contains("pirate")
-                || idPath.endsWith("_guard") || idPath.contains("_guard_") || idPath.contains("minion")
-                || idPath.contains("projectile") || idPath.contains("spit")
+                || isNonBossGuard || idPath.contains("minion") || simpleClass.contains("minion")
+                || idPath.contains("projectile") || idPath.contains("fireball") || idPath.contains("spit")
                 || idPath.contains("part") || idPath.contains("column")
                 || idPath.contains("anchor") || idPath.contains("crate") || idPath.contains("cage")
                 || simpleClass.contains("tentacle") || simpleClass.contains("cannon") || simpleClass.contains("pirate")
-                || simpleClass.contains("projectile") || simpleClass.contains("guard")
+                || simpleClass.contains("projectile") || simpleClass.contains("fireball")
                 || simpleClass.contains("part") || simpleClass.contains("column")) {
             return false;
         }
 
+        String normalizedClass = simpleClass.replace("_", "");
+        String normalizedIdPath = idPath.replace("_", "");
+
         if (lowerId.equals("minecraft:elder_guardian") || lowerId.equals("minecraft:warden")
-                || simpleClass.contains("elderguardian") || simpleClass.contains("warden")) {
+                || normalizedClass.contains("elderguardian") || normalizedIdPath.contains("elderguardian")
+                || simpleClass.contains("warden")) {
             return true;
         }
 
-        if (simpleClass.contains("chaosguardian") || simpleClass.contains("draconicguardian") || simpleClass.contains("draconic_guardian")
+        if (normalizedClass.contains("chaosguardian") || normalizedClass.contains("draconicguardian")
+                || normalizedIdPath.contains("chaosguardian") || normalizedIdPath.contains("draconicguardian")
                 || (lowerId.contains("draconicevolution") && (idPath.contains("guardian") || simpleClass.contains("guardian")))
                 || simpleClass.contains("boss") || simpleClass.contains("dragon") || idPath.contains("dragon")
                 || simpleClass.contains("ignis") || idPath.contains("ignis")
                 || simpleClass.contains("harbinger") || idPath.contains("harbinger")
                 || simpleClass.contains("leviathan") || idPath.contains("leviathan")
-                || simpleClass.contains("netherite_monstrosity") || idPath.contains("netherite_monstrosity")
+                || normalizedClass.contains("netheritemonstrosity") || normalizedIdPath.contains("netheritemonstrosity")
                 || simpleClass.contains("maledictus") || idPath.contains("maledictus")
                 || simpleClass.contains("scyll") || idPath.contains("scyll")
-                || simpleClass.contains("ancient_remnant") || idPath.contains("ancient_remnant")
-                || simpleClass.contains("ender_guardian") || idPath.contains("ender_guardian")
-                || simpleClass.contains("ender_golem") || idPath.contains("ender_golem")
-                || simpleClass.contains("ignited_revenant") || idPath.contains("ignited_revenant")
-                || simpleClass.contains("amethyst_crab") || idPath.contains("amethyst_crab")
+                || normalizedClass.contains("ancientremnant") || normalizedIdPath.contains("ancientremnant")
+                || normalizedClass.contains("enderguardian") || normalizedIdPath.contains("enderguardian")
+                || normalizedClass.contains("endergolem") || normalizedIdPath.contains("endergolem")
+                || normalizedClass.contains("ignitedrevenant") || normalizedIdPath.contains("ignitedrevenant")
+                || normalizedClass.contains("amethystcrab") || normalizedIdPath.contains("amethystcrab")
                 || simpleClass.contains("kobolediator") || idPath.contains("kobolediator")
                 || simpleClass.contains("lich") || idPath.contains("lich")
                 || simpleClass.contains("obsidilith") || idPath.contains("obsidilith")
                 || simpleClass.contains("gauntlet") || idPath.contains("gauntlet")
-                || simpleClass.contains("void_blossom") || idPath.contains("void_blossom")
+                || normalizedClass.contains("voidblossom") || normalizedIdPath.contains("voidblossom")
                 || simpleClass.contains("hydra") || idPath.contains("hydra")
                 || simpleClass.contains("naga") || idPath.contains("naga")
-                || simpleClass.contains("ur_ghast") || idPath.contains("ur_ghast")
-                || simpleClass.contains("snow_queen") || idPath.contains("snow_queen")
+                || normalizedClass.contains("urghast") || normalizedIdPath.contains("urghast")
+                || normalizedClass.contains("snowqueen") || normalizedIdPath.contains("snowqueen")
                 || simpleClass.contains("wroughtnaut") || idPath.contains("wroughtnaut")
                 || simpleClass.contains("frostmaw") || idPath.contains("frostmaw")
                 || simpleClass.contains("umvuthi") || idPath.contains("umvuthi")
@@ -410,12 +485,14 @@ public final class ArenaActivationMode {
                 || simpleClass.contains("sandworm") || idPath.contains("sandworm")
                 || simpleClass.contains("kraken") || idPath.contains("kraken")
                 || simpleClass.contains("yeti") || idPath.contains("yeti")
-                || simpleClass.contains("underworld_knight") || idPath.contains("underworld_knight")) {
+                || normalizedClass.contains("underworldknight") || normalizedIdPath.contains("underworldknight")) {
             return true;
         }
 
         for (String kw : DEFAULT_BOSS_KEYWORDS) {
-            if (simpleClass.contains(kw) || idPath.contains(kw)) {
+            String normalizedKw = kw.replace("_", "");
+            if (simpleClass.contains(kw) || idPath.contains(kw)
+                    || normalizedClass.contains(normalizedKw) || normalizedIdPath.contains(normalizedKw)) {
                 return true;
             }
         }
@@ -436,6 +513,8 @@ public final class ArenaActivationMode {
         String entityPath = entityKey != null ? entityKey.getPath().toLowerCase(Locale.ROOT) : "";
         String entityNs = entityKey != null ? entityKey.getNamespace().toLowerCase(Locale.ROOT) : "";
         String simpleClass = entity.getClass().getSimpleName().toLowerCase(Locale.ROOT);
+        String normalizedClass = simpleClass.replace("_", "");
+        String normalizedEntityPath = entityPath.replace("_", "");
 
         String lowerStruct = structId.toLowerCase(Locale.ROOT);
         int colon = lowerStruct.indexOf(':');
@@ -474,7 +553,7 @@ public final class ArenaActivationMode {
             return entityPath.contains("ghast") || simpleClass.contains("ghast");
         }
         if (structPath.contains("aurora_palace")) {
-            return entityPath.contains("snow_queen") || simpleClass.contains("snow_queen");
+            return normalizedEntityPath.contains("snowqueen") || normalizedClass.contains("snowqueen");
         }
         if (structPath.contains("wrought")) {
             return entityPath.contains("wroughtnaut") || simpleClass.contains("wroughtnaut");
@@ -501,14 +580,14 @@ public final class ArenaActivationMode {
             return entityPath.contains("maledictus") || simpleClass.contains("maledictus");
         }
         if (structPath.contains("cursed_pyramid")) {
-            return entityPath.contains("ancient_remnant") || simpleClass.contains("ancient_remnant");
+            return normalizedEntityPath.contains("ancientremnant") || normalizedClass.contains("ancientremnant");
         }
         if (structPath.contains("acropolis")) {
             return entityPath.contains("scyll") || simpleClass.contains("scyll");
         }
         if (structPath.contains("ruined_citadel")) {
-            return entityPath.contains("ender_guardian") || entityPath.contains("ender_golem")
-                    || simpleClass.contains("ender_guardian") || simpleClass.contains("ender_golem");
+            return normalizedEntityPath.contains("enderguardian") || normalizedEntityPath.contains("endergolem")
+                    || normalizedClass.contains("enderguardian") || normalizedClass.contains("endergolem");
         }
         if (structPath.contains("kobolediator")) {
             return entityPath.contains("kobolediator") || simpleClass.contains("kobolediator");
@@ -520,16 +599,16 @@ public final class ArenaActivationMode {
             return entityPath.contains("gauntlet") || simpleClass.contains("gauntlet");
         }
         if (structPath.contains("void_blossom")) {
-            return entityPath.contains("void_blossom") || simpleClass.contains("void_blossom");
+            return normalizedEntityPath.contains("voidblossom") || normalizedClass.contains("voidblossom");
         }
         if (structPath.contains("monument")) {
-            return entityPath.contains("elder_guardian") || simpleClass.contains("elderguardian");
+            return normalizedEntityPath.contains("elderguardian") || normalizedClass.contains("elderguardian");
         }
         if (structPath.contains("ancient_city")) {
             return entityPath.contains("warden") || simpleClass.contains("warden");
         }
         if (structPath.contains("end_main_island") || structPath.equals("main_end_island")) {
-            return entityPath.contains("ender_dragon") || simpleClass.contains("enderdragon");
+            return normalizedEntityPath.contains("enderdragon") || normalizedClass.contains("enderdragon");
         }
         if (structPath.contains("chaos_island")) {
             return entityPath.contains("guardian") || simpleClass.contains("guardian");
@@ -554,30 +633,33 @@ public final class ArenaActivationMode {
      */
     public static Mode resolveEffectiveMode(String areaId, String structureId, String modNamespace) {
         ensureRulesLoaded();
+        RulesSnapshot snapshot = rulesSnapshot;
+        Map<String, Mode> areaModes = snapshot.areaModes();
+        Map<String, Mode> modModes = snapshot.modModes();
         if (areaId != null) {
-            Mode m = AREA_MODES.get(areaId.toLowerCase(Locale.ROOT));
+            Mode m = areaModes.get(areaId.toLowerCase(Locale.ROOT));
             if (m != null) return m;
             String aliasArea = getModOrStructureAlias(areaId);
             if (aliasArea != null) {
-                m = AREA_MODES.get(aliasArea.toLowerCase(Locale.ROOT));
+                m = areaModes.get(aliasArea.toLowerCase(Locale.ROOT));
                 if (m != null) return m;
             }
         }
         if (structureId != null) {
-            Mode m = AREA_MODES.get(structureId.toLowerCase(Locale.ROOT));
+            Mode m = areaModes.get(structureId.toLowerCase(Locale.ROOT));
             if (m != null) return m;
             String aliasStructure = getModOrStructureAlias(structureId);
             if (aliasStructure != null) {
-                m = AREA_MODES.get(aliasStructure.toLowerCase(Locale.ROOT));
+                m = areaModes.get(aliasStructure.toLowerCase(Locale.ROOT));
                 if (m != null) return m;
             }
         }
         if (modNamespace != null) {
-            Mode m = MOD_MODES.get(modNamespace.toLowerCase(Locale.ROOT));
+            Mode m = modModes.get(modNamespace.toLowerCase(Locale.ROOT));
             if (m != null) return m;
             String aliasMod = getModOrStructureAlias(modNamespace);
             if (aliasMod != null) {
-                m = MOD_MODES.get(aliasMod.toLowerCase(Locale.ROOT));
+                m = modModes.get(aliasMod.toLowerCase(Locale.ROOT));
                 if (m != null) return m;
             }
         }
@@ -586,16 +668,16 @@ public final class ArenaActivationMode {
 
     public static Map<String, Mode> getAreaModes() {
         ensureRulesLoaded();
-        return Collections.unmodifiableMap(AREA_MODES);
+        return rulesSnapshot.areaModes();
     }
 
     public static Map<String, Mode> getModModes() {
         ensureRulesLoaded();
-        return Collections.unmodifiableMap(MOD_MODES);
+        return rulesSnapshot.modModes();
     }
 
     public static Set<String> getDisabledEntities() {
         ensureRulesLoaded();
-        return Collections.unmodifiableSet(DISABLED_ENTITIES);
+        return rulesSnapshot.disabledEntities();
     }
 }

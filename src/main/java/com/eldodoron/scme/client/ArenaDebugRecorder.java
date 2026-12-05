@@ -6,6 +6,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.mojang.blaze3d.shaders.FogShape;
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -13,13 +14,11 @@ import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -48,6 +47,7 @@ public final class ArenaDebugRecorder {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final DateTimeFormatter TS_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS");
+    private static final Object SNAPSHOT_IO_LOCK = new Object();
 
     public static Path getDebugDirectory(Minecraft mc) {
         return mc.gameDirectory.toPath().resolve("scme_debug");
@@ -186,12 +186,13 @@ public final class ArenaDebugRecorder {
         String safeReason = reason.replaceAll("[^a-zA-Z0-9_-]", "_");
 
         try {
-            Files.createDirectories(snapshotsDir);
-            Path latestFile = debugDir.resolve("latest_snapshot.json");
             Path historyFile = snapshotsDir.resolve("snapshot_" + timestamp + "_" + safeReason + ".json");
-
-            Files.writeString(latestFile, json, StandardCharsets.UTF_8);
-            Files.writeString(historyFile, json, StandardCharsets.UTF_8);
+            synchronized (SNAPSHOT_IO_LOCK) {
+                Files.createDirectories(snapshotsDir);
+                Path latestFile = debugDir.resolve("latest_snapshot.json");
+                Files.writeString(latestFile, json, StandardCharsets.UTF_8);
+                Files.writeString(historyFile, json, StandardCharsets.UTF_8);
+            }
 
             Scme.LOGGER.info(
                     "[SCME Debug] [{}] Snapshot saved -> {} | {}",
@@ -222,13 +223,18 @@ public final class ArenaDebugRecorder {
         if (mc == null) {
             return;
         }
-        try {
-            Map<String, Object> data = collectTelemetryMap(reason);
-            Path debugDir = getDebugDirectory(mc);
-            Files.createDirectories(debugDir);
-            Files.writeString(debugDir.resolve("latest_snapshot.json"), GSON.toJson(data), StandardCharsets.UTF_8);
-        } catch (IOException ignored) {
-        }
+        Map<String, Object> data = collectTelemetryMap(reason);
+        String json = GSON.toJson(data);
+        Path debugDir = getDebugDirectory(mc);
+        Util.ioPool().execute(() -> {
+            synchronized (SNAPSHOT_IO_LOCK) {
+                try {
+                    Files.createDirectories(debugDir);
+                    Files.writeString(debugDir.resolve("latest_snapshot.json"), json, StandardCharsets.UTF_8);
+                } catch (IOException ignored) {
+                }
+            }
+        });
     }
 
     public static String buildOneLineSummary() {
@@ -290,7 +296,7 @@ public final class ArenaDebugRecorder {
                         ? com.eldodoron.Scme.core.StructureArenaProfiles.getProfile(structId)
                         : null;
                 net.minecraft.world.level.levelgen.structure.BoundingBox rawBox =
-                        com.eldodoron.Scme.core.ArenaDetector.getCachedStructureBox(zone.id());
+                        com.eldodoron.Scme.core.ArenaDetector.getCachedStructureBox(zone.dimensionId(), zone.id());
                 String rawStr = rawBox != null ? String.format(Locale.ROOT, "Raw:[%d..%d] ", rawBox.minY(), rawBox.maxY()) : "";
                 String tuneStr = prof != null
                         ? String.format(Locale.ROOT, "Sky:+%d VLeave:+%d", prof.extraSkyHeadroomBlocks(), zone.verticalExitBufferBlocks())
@@ -366,7 +372,7 @@ public final class ArenaDebugRecorder {
             arenaMap.put("exitMinBlockY", zone.minBlockY() - zone.verticalExitBufferBlocks());
             arenaMap.put("exitMaxBlockY", zone.maxBlockY() + zone.verticalExitBufferBlocks());
             net.minecraft.world.level.levelgen.structure.BoundingBox rawBox =
-                    com.eldodoron.Scme.core.ArenaDetector.getCachedStructureBox(zone.id());
+                    com.eldodoron.Scme.core.ArenaDetector.getCachedStructureBox(zone.dimensionId(), zone.id());
             if (rawBox != null) {
                 arenaMap.put("rawStructureMinY", rawBox.minY());
                 arenaMap.put("rawStructureMaxY", rawBox.maxY());
@@ -453,22 +459,26 @@ public final class ArenaDebugRecorder {
             root.put("clientRenderer", renderMap);
 
             IntegratedServer server = mc.getSingleplayerServer();
-            if (server != null) {
-                Map<String, Object> serverMap = new LinkedHashMap<>();
-                ServerLevel sLevel = server.getLevel(mc.level.dimension());
-                ServerPlayer sPlayer = server.getPlayerList().getPlayer(mc.player.getUUID());
-                if (sLevel != null) {
-                    serverMap.put("serverLoadedChunksCount", sLevel.getChunkSource().getLoadedChunksCount());
+            if (server != null && server.isRunning()) {
+                try {
+                    Map<String, Object> serverMap = new LinkedHashMap<>();
+                    ServerLevel sLevel = server.getLevel(mc.level.dimension());
+                    ServerPlayer sPlayer = server.getPlayerList().getPlayer(mc.player.getUUID());
+                    if (sLevel != null) {
+                        serverMap.put("serverLoadedChunksCount", sLevel.getChunkSource().getLoadedChunksCount());
+                    }
+                    if (sPlayer != null) {
+                        SectionPos lastSec = sPlayer.getLastSectionPos();
+                        serverMap.put("serverPlayerLastSectionPos", List.of(lastSec.x(), lastSec.y(), lastSec.z()));
+                        ChunkTrackingView view = sPlayer.getChunkTrackingView();
+                        serverMap.put("serverChunkTrackingView", view.toString());
+                        serverMap.put("serverTracksPlayerChunk", view.contains(mc.player.chunkPosition().x, mc.player.chunkPosition().z));
+                        serverMap.put("serverTracksCameraChunk", view.contains(camChunkX, camChunkZ));
+                    }
+                    root.put("integratedServer", serverMap);
+                } catch (Exception ignored) {
+                    // Best-effort singleplayer snapshot; never fail telemetry during shutdown or player churn
                 }
-                if (sPlayer != null) {
-                    SectionPos lastSec = sPlayer.getLastSectionPos();
-                    serverMap.put("serverPlayerLastSectionPos", List.of(lastSec.x(), lastSec.y(), lastSec.z()));
-                    ChunkTrackingView view = sPlayer.getChunkTrackingView();
-                    serverMap.put("serverChunkTrackingView", view.toString());
-                    serverMap.put("serverTracksPlayerChunk", view.contains(mc.player.chunkPosition().x, mc.player.chunkPosition().z));
-                    serverMap.put("serverTracksCameraChunk", view.contains(camChunkX, camChunkZ));
-                }
-                root.put("integratedServer", serverMap);
             }
         }
 

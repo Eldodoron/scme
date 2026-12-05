@@ -42,8 +42,6 @@ public abstract class ArenaBorderRenderTypes extends RenderType {
             ResourceLocation.fromNamespaceAndPath("scme", "textures/environment/plain_barrier.png");
     public static final ResourceLocation PILLAR_TEXTURE =
             ResourceLocation.fromNamespaceAndPath("scme", "textures/environment/pillar.png");
-    public static final ResourceLocation GROUND_LINE_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("scme", "textures/environment/ground_line.png");
 
     public ArenaBorderRenderTypes(String name, VertexFormat format, VertexFormat.Mode mode, int bufferSize, boolean affectsCrumbling, boolean sortOnUpload, Runnable setupState, Runnable clearState) {
         super(name, format, mode, bufferSize, affectsCrumbling, sortOnUpload, setupState, clearState);
@@ -78,9 +76,7 @@ public abstract class ArenaBorderRenderTypes extends RenderType {
             ScmeShaderIntegration.applyToShader(custom);
             return custom;
         }
-        ShaderInstance fallback = GameRenderer.getPositionColorTexLightmapShader();
-        ScmeShaderIntegration.applyToShader(fallback);
-        return fallback;
+        return GameRenderer.getPositionColorTexLightmapShader();
     }
 
     public static RenderType getTranslucentBarrier(ResourceLocation texture) {

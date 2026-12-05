@@ -252,39 +252,42 @@ public final class StructureArenaProfiles {
     }
 
     private static void registerBuiltIn(Profile profile) {
-        if (profile == null) return;
-        String id = profile.structureId();
-        BUILT_IN_DEFAULTS.put(id, profile);
-        BUILT_IN_DEFAULTS.put(id.toLowerCase(java.util.Locale.ROOT), profile);
-        PROFILES.put(id, profile);
-        PROFILES.put(id.toLowerCase(java.util.Locale.ROOT), profile);
+        if (profile == null || profile.structureId() == null) return;
+        String lower = profile.structureId().trim().toLowerCase(java.util.Locale.ROOT);
+        if (lower.isEmpty()) return;
+        BUILT_IN_DEFAULTS.put(lower, profile);
+        PROFILES.put(lower, profile);
     }
 
     public static void register(Profile profile) {
-        if (profile == null) return;
-        String id = profile.structureId();
-        PROFILES.put(id, profile);
-        PROFILES.put(id.toLowerCase(java.util.Locale.ROOT), profile);
-        String alias = getModOrStructureAlias(id);
+        if (profile == null || profile.structureId() == null) return;
+        String id = profile.structureId().trim();
+        if (id.isEmpty()) return;
+        String lower = id.toLowerCase(java.util.Locale.ROOT);
+        PROFILES.put(lower, profile);
+        String alias = getModOrStructureAlias(lower);
         if (alias != null) {
-            Profile aliasProfile = new Profile(
-                    alias,
-                    profile.friendlyName(),
-                    profile.preferredShape(),
-                    profile.horizontalEnterPaddingBlocks(),
-                    profile.horizontalExitBufferBlocks(),
-                    profile.verticalEnterPaddingBlocks(),
-                    profile.verticalExitBufferBlocks(),
-                    profile.extraSkyHeadroomBlocks(),
-                    profile.customChunkRadiusX(),
-                    profile.customChunkRadiusZ(),
-                    profile.borderStyle(),
-                    profile.borderColor(),
-                    profile.borderAlpha()
-            );
-            PROFILES.put(alias, aliasProfile);
-            PROFILES.put(alias.toLowerCase(java.util.Locale.ROOT), aliasProfile);
+            String aliasLower = alias.toLowerCase(java.util.Locale.ROOT);
+            if (!aliasLower.equals(lower)) {
+                Profile aliasProfile = new Profile(
+                        alias,
+                        profile.friendlyName(),
+                        profile.preferredShape(),
+                        profile.horizontalEnterPaddingBlocks(),
+                        profile.horizontalExitBufferBlocks(),
+                        profile.verticalEnterPaddingBlocks(),
+                        profile.verticalExitBufferBlocks(),
+                        profile.extraSkyHeadroomBlocks(),
+                        profile.customChunkRadiusX(),
+                        profile.customChunkRadiusZ(),
+                        profile.borderStyle(),
+                        profile.borderColor(),
+                        profile.borderAlpha()
+                );
+                PROFILES.put(aliasLower, aliasProfile);
+            }
         }
+        ArenaDetector.bumpConfigVersion();
     }
 
     public static String getModOrStructureAlias(String s) {
@@ -297,42 +300,18 @@ public final class StructureArenaProfiles {
 
     public static Profile getProfile(String structureId) {
         if (structureId == null || structureId.isBlank()) return null;
-        String clean = structureId.trim();
-        Profile p = PROFILES.get(clean);
-        if (p == null) {
-            p = PROFILES.get(clean.toLowerCase(java.util.Locale.ROOT));
+        String lower = structureId.trim().toLowerCase(java.util.Locale.ROOT);
+        Profile p = PROFILES.get(lower);
+        if (p == null && lower.startsWith("minecraft:")) {
+            p = PROFILES.get(lower.substring("minecraft:".length()));
         }
-        if (p == null && clean.startsWith("minecraft:")) {
-            String unprefixed = clean.substring("minecraft:".length());
-            p = PROFILES.get(unprefixed);
-            if (p == null) p = PROFILES.get(unprefixed.toLowerCase(java.util.Locale.ROOT));
-        }
-        if (p == null && !clean.contains(":")) {
-            String prefixed = "minecraft:" + clean;
-            p = PROFILES.get(prefixed);
-            if (p == null) p = PROFILES.get(prefixed.toLowerCase(java.util.Locale.ROOT));
+        if (p == null && !lower.contains(":")) {
+            p = PROFILES.get("minecraft:" + lower);
         }
         if (p == null) {
-            for (Map.Entry<String, Profile> entry : PROFILES.entrySet()) {
-                if (entry.getKey().equalsIgnoreCase(clean)) {
-                    return entry.getValue();
-                }
-            }
-        }
-        if (p == null) {
-            String alias = getModOrStructureAlias(clean);
+            String alias = getModOrStructureAlias(lower);
             if (alias != null) {
-                p = PROFILES.get(alias);
-                if (p == null) {
-                    p = PROFILES.get(alias.toLowerCase(java.util.Locale.ROOT));
-                }
-                if (p == null) {
-                    for (Map.Entry<String, Profile> entry : PROFILES.entrySet()) {
-                        if (entry.getKey().equalsIgnoreCase(alias)) {
-                            return entry.getValue();
-                        }
-                    }
-                }
+                p = PROFILES.get(alias.toLowerCase(java.util.Locale.ROOT));
             }
         }
         return p;
@@ -343,40 +322,7 @@ public final class StructureArenaProfiles {
     }
 
     public static boolean hasExplicitProfile(String structureId) {
-        if (structureId == null || structureId.isBlank()) {
-            return false;
-        }
-        String clean = structureId.trim();
-        String lower = clean.toLowerCase(java.util.Locale.ROOT);
-        if (PROFILES.containsKey(clean) || PROFILES.containsKey(lower)) {
-            return true;
-        }
-        if (clean.startsWith("minecraft:")) {
-            String unprefixed = clean.substring("minecraft:".length()).toLowerCase(java.util.Locale.ROOT);
-            if (PROFILES.containsKey(unprefixed)) return true;
-        }
-        if (!clean.contains(":")) {
-            String prefixed = ("minecraft:" + clean).toLowerCase(java.util.Locale.ROOT);
-            if (PROFILES.containsKey(prefixed)) return true;
-        }
-        for (String key : PROFILES.keySet()) {
-            if (key.equalsIgnoreCase(clean)) {
-                return true;
-            }
-        }
-        String alias = getModOrStructureAlias(clean);
-        if (alias != null) {
-            String aliasLower = alias.toLowerCase(java.util.Locale.ROOT);
-            if (PROFILES.containsKey(alias) || PROFILES.containsKey(aliasLower)) {
-                return true;
-            }
-            for (String key : PROFILES.keySet()) {
-                if (key.equalsIgnoreCase(alias)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return getProfile(structureId) != null;
     }
 
     public static Profile getBuiltInProfile(ResourceLocation structId) {
@@ -385,28 +331,18 @@ public final class StructureArenaProfiles {
 
     public static Profile getBuiltInProfile(String structureId) {
         if (structureId == null || structureId.isBlank()) return null;
-        String clean = structureId.trim();
-        Profile p = BUILT_IN_DEFAULTS.get(clean);
-        if (p == null) {
-            p = BUILT_IN_DEFAULTS.get(clean.toLowerCase(java.util.Locale.ROOT));
+        String lower = structureId.trim().toLowerCase(java.util.Locale.ROOT);
+        Profile p = BUILT_IN_DEFAULTS.get(lower);
+        if (p == null && lower.startsWith("minecraft:")) {
+            p = BUILT_IN_DEFAULTS.get(lower.substring("minecraft:".length()));
         }
-        if (p == null && clean.startsWith("minecraft:")) {
-            String unprefixed = clean.substring("minecraft:".length());
-            p = BUILT_IN_DEFAULTS.get(unprefixed);
-            if (p == null) p = BUILT_IN_DEFAULTS.get(unprefixed.toLowerCase(java.util.Locale.ROOT));
-        }
-        if (p == null && !clean.contains(":")) {
-            String prefixed = "minecraft:" + clean;
-            p = BUILT_IN_DEFAULTS.get(prefixed);
-            if (p == null) p = BUILT_IN_DEFAULTS.get(prefixed.toLowerCase(java.util.Locale.ROOT));
+        if (p == null && !lower.contains(":")) {
+            p = BUILT_IN_DEFAULTS.get("minecraft:" + lower);
         }
         if (p == null) {
-            String alias = getModOrStructureAlias(clean);
+            String alias = getModOrStructureAlias(lower);
             if (alias != null) {
-                p = BUILT_IN_DEFAULTS.get(alias);
-                if (p == null) {
-                    p = BUILT_IN_DEFAULTS.get(alias.toLowerCase(java.util.Locale.ROOT));
-                }
+                p = BUILT_IN_DEFAULTS.get(alias.toLowerCase(java.util.Locale.ROOT));
             }
         }
         return p;
@@ -422,58 +358,43 @@ public final class StructureArenaProfiles {
 
     public static boolean unregister(String structureId) {
         if (structureId == null || structureId.isBlank()) return false;
-        String clean = structureId.trim();
-        String lower = clean.toLowerCase(java.util.Locale.ROOT);
-        String alias = getModOrStructureAlias(clean);
+        String lower = structureId.trim().toLowerCase(java.util.Locale.ROOT);
+        String alias = getModOrStructureAlias(lower);
         String aliasLower = alias != null ? alias.toLowerCase(java.util.Locale.ROOT) : null;
 
-        Profile builtIn = BUILT_IN_DEFAULTS.get(clean);
-        if (builtIn == null) {
-            builtIn = BUILT_IN_DEFAULTS.get(lower);
-        }
+        Profile builtIn = BUILT_IN_DEFAULTS.get(lower);
         boolean anyRemoved = false;
         if (builtIn != null) {
-            Profile prev = PROFILES.put(clean, builtIn);
-            PROFILES.put(lower, builtIn);
+            Profile prev = PROFILES.put(lower, builtIn);
             if (prev != null && !prev.equals(builtIn)) {
                 anyRemoved = true;
             }
         } else {
-            if (PROFILES.remove(clean) != null) anyRemoved = true;
             if (PROFILES.remove(lower) != null) anyRemoved = true;
-            for (String key : PROFILES.keySet()) {
-                if (key.equalsIgnoreCase(clean)) {
-                    PROFILES.remove(key);
+        }
+
+        if (aliasLower != null && !aliasLower.equals(lower)) {
+            Profile aliasBuiltIn = BUILT_IN_DEFAULTS.get(aliasLower);
+            if (aliasBuiltIn != null) {
+                Profile prevAlias = PROFILES.put(aliasLower, aliasBuiltIn);
+                if (prevAlias != null && !prevAlias.equals(aliasBuiltIn)) {
                     anyRemoved = true;
                 }
-            }
-        }
-
-        if (alias != null) {
-            Profile aliasBuiltIn = BUILT_IN_DEFAULTS.get(alias);
-            if (aliasBuiltIn == null && aliasLower != null) {
-                aliasBuiltIn = BUILT_IN_DEFAULTS.get(aliasLower);
-            }
-            if (aliasBuiltIn != null) {
-                PROFILES.put(alias, aliasBuiltIn);
-                PROFILES.put(aliasLower, aliasBuiltIn);
             } else {
-                PROFILES.remove(alias);
-                if (aliasLower != null) PROFILES.remove(aliasLower);
-                for (String key : PROFILES.keySet()) {
-                    if (key.equalsIgnoreCase(alias)) {
-                        PROFILES.remove(key);
-                    }
-                }
+                if (PROFILES.remove(aliasLower) != null) anyRemoved = true;
             }
         }
 
+        if (anyRemoved) {
+            ArenaDetector.bumpConfigVersion();
+        }
         return anyRemoved;
     }
 
     public static void resetToBuiltInDefaults() {
         PROFILES.clear();
         PROFILES.putAll(BUILT_IN_DEFAULTS);
+        ArenaDetector.bumpConfigVersion();
     }
 
     public static Map<String, Profile> getAllProfiles() {
@@ -546,33 +467,55 @@ public final class StructureArenaProfiles {
         int customRx = 0;
         int customRz = 0;
 
-        int remainingCount = parts.length - nextIndex;
+        // Partition trailing tokens into leading integer geometry tokens (up to 7) and border styling tokens
+        int geomCount = 0;
+        while (nextIndex + geomCount < parts.length && geomCount < 7) {
+            String token = parts[nextIndex + geomCount].trim();
+            if (token.isEmpty()
+                    || token.startsWith("#")
+                    || token.startsWith("0x")
+                    || token.startsWith("0X")
+                    || ArenaBorderStyle.fromString(token, null) != null) {
+                break;
+            }
+            try {
+                int parsed = Integer.parseInt(token);
+                // Bare decimal RGB colors (> 4096) belong to border styling tokens, not geometry parameters
+                if (parsed < 0 || parsed > 4096) {
+                    break;
+                }
+                geomCount++;
+            } catch (NumberFormatException ignored) {
+                break;
+            }
+        }
+
         try {
-            if (remainingCount >= 7) {
-                // Full 3D specification: hEnter, hExit, vEnter, vExit, sky, [radiusX, radiusZ]
+            if (geomCount >= 5) {
+                // Full 3D specification: hEnter, hExit, vEnter, vExit, sky[, radiusX[, radiusZ]]
                 hEnter = Integer.parseInt(parts[nextIndex].trim());
                 hExit = Integer.parseInt(parts[nextIndex + 1].trim());
                 vEnter = Integer.parseInt(parts[nextIndex + 2].trim());
                 vExit = Integer.parseInt(parts[nextIndex + 3].trim());
                 sky = Integer.parseInt(parts[nextIndex + 4].trim());
-                if (remainingCount >= 6) {
+                if (geomCount >= 6) {
                     customRx = Integer.parseInt(parts[nextIndex + 5].trim());
-                    customRz = remainingCount >= 7 ? Integer.parseInt(parts[nextIndex + 6].trim()) : customRx;
+                    customRz = geomCount >= 7 ? Integer.parseInt(parts[nextIndex + 6].trim()) : customRx;
                 }
-            } else if (remainingCount == 1) {
-                // Shorthand radius: radius
-                customRx = Integer.parseInt(parts[nextIndex].trim());
-                customRz = customRx;
-            } else if (remainingCount == 2) {
+            } else if (geomCount == 2) {
                 // Shorthand radius: radiusX, radiusZ
                 customRx = Integer.parseInt(parts[nextIndex].trim());
                 customRz = Integer.parseInt(parts[nextIndex + 1].trim());
-            } else if (remainingCount >= 5) {
-                hEnter = Integer.parseInt(parts[nextIndex].trim());
-                hExit = Integer.parseInt(parts[nextIndex + 1].trim());
-                vEnter = Integer.parseInt(parts[nextIndex + 2].trim());
-                vExit = Integer.parseInt(parts[nextIndex + 3].trim());
-                sky = Integer.parseInt(parts[nextIndex + 4].trim());
+            } else if (geomCount == 1) {
+                // Shorthand radius: radius
+                customRx = Integer.parseInt(parts[nextIndex].trim());
+                customRz = customRx;
+            } else if (geomCount > 2) {
+                // Unexpected 3-4 integer tokens: consume first two as radii and warn
+                customRx = Integer.parseInt(parts[nextIndex].trim());
+                customRz = Integer.parseInt(parts[nextIndex + 1].trim());
+                Scme.LOGGER.warn("Custom structure '{}' has unexpected {} integer geometry tokens; interpreting first two as radii ({}x{})",
+                        structId, geomCount, customRx, customRz);
             }
         } catch (Exception e) {
             Scme.LOGGER.warn("Failed to parse numeric parameters for custom structure '{}': {}", structId, e.getMessage());
@@ -582,34 +525,34 @@ public final class StructureArenaProfiles {
         int borderColor = 0;
         float borderAlpha = 0.80f;
 
-        int geomTokensConsumed = 0;
-        if (remainingCount >= 7) {
-            geomTokensConsumed = 7;
-        } else if (remainingCount >= 5) {
-            geomTokensConsumed = 5;
-        } else if (remainingCount == 2) {
-            geomTokensConsumed = 2;
-        } else if (remainingCount == 1) {
-            geomTokensConsumed = 1;
-        }
-
-        for (int i = nextIndex + geomTokensConsumed; i < parts.length; i++) {
+        for (int i = nextIndex + geomCount; i < parts.length; i++) {
             String token = parts[i].trim();
             if (token.isEmpty()) continue;
             ArenaBorderStyle detectedStyle = ArenaBorderStyle.fromString(token, null);
             if (detectedStyle != null) {
                 borderStyle = detectedStyle;
             } else if (token.startsWith("#") || token.startsWith("0x") || token.startsWith("0X")) {
-                borderColor = com.eldodoron.Scme.client.border.ArenaBorderColorHelper.parseColor(token, 0);
+                borderColor = ArenaColorUtil.parseColor(token, 0);
             } else {
                 try {
-                    float val = Float.parseFloat(token);
-                    if (val > 0.0f && val <= 1.0f) {
-                        borderAlpha = val;
-                    } else if (val > 1.0f && val <= 100.0f) {
-                        borderAlpha = val / 100.0f;
-                    } else if (val > 100.0f) {
-                        borderColor = (int) val;
+                    if (!token.contains(".") && !token.contains("e") && !token.contains("E")) {
+                        int intVal = Integer.parseInt(token);
+                        if (intVal == 1) {
+                            borderAlpha = 1.0f;
+                        } else if (intVal > 1 && intVal <= 100) {
+                            borderAlpha = intVal / 100.0f;
+                        } else if (intVal > 100) {
+                            borderColor = intVal & 0xFFFFFF;
+                        }
+                    } else {
+                        float val = Float.parseFloat(token);
+                        if (val > 0.0f && val <= 1.0f) {
+                            borderAlpha = val;
+                        } else if (val > 1.0f && val <= 100.0f) {
+                            borderAlpha = val / 100.0f;
+                        } else if (val > 100.0f) {
+                            borderColor = ((int) val) & 0xFFFFFF;
+                        }
                     }
                 } catch (NumberFormatException ignored) {
                 }
@@ -810,7 +753,7 @@ public final class StructureArenaProfiles {
 
         String structIdStr = structId != null ? structId.toString() : "unknown:structure";
         String zoneId = "boss_struct:" + structIdStr + ":" + cx + "_" + cz;
-        ArenaDetector.cacheStructureBox(zoneId, box);
+        ArenaDetector.cacheStructureBox(dimensionId, zoneId, box);
         return new ArenaZone(
                 zoneId,
                 profile.friendlyName(),

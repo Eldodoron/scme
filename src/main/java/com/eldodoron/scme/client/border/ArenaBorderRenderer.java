@@ -62,11 +62,8 @@ public final class ArenaBorderRenderer {
 
         ArenaZone zone = ClientArenaState.getActiveZone();
         if (zone == null) {
-            com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(null, mc.player.getY());
             return;
         }
-        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(zone, mc.player.getY());
-        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.applyToShader(ArenaBorderRenderTypes.getRawEnergyBarrierShader());
 
         Vec3 camPos = event.getCamera().getPosition();
         double px = camPos.x;
@@ -157,7 +154,7 @@ public final class ArenaBorderRenderer {
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
 
-        renderBorderGeometry(poseStack, bufferSource, zone, style, px, py, pz, feetY, cx, cz, rx, rz, minY, maxY, pillarMinY, pillarMaxY, red, green, blue, alpha, baseAlpha, warningDist);
+        renderBorderGeometry(poseStack, bufferSource, zone, style, px, py, pz, cx, cz, rx, rz, minY, maxY, pillarMinY, pillarMaxY, red, green, blue, alpha, baseAlpha, warningDist);
 
         poseStack.popPose();
     }
@@ -252,7 +249,6 @@ public final class ArenaBorderRenderer {
             ArenaZone zone,
             ArenaBorderStyle style,
             double px, double py, double pz,
-            double feetY,
             double cx, double cz,
             double rx, double rz,
             double minY, double maxY,
@@ -275,10 +271,10 @@ public final class ArenaBorderRenderer {
                 emitSegmentQuads(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, true, animOffset, warningDist);
                 if (zone.hasBoundedVerticalRange()) {
                     if (zone.maxBlockY() < 500) {
-                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, maxY, true, r, g, b, a, baseAlpha, 2.0, 2.0, animOffset, warningDist);
+                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, animOffset, warningDist);
                     }
                     if (zone.minBlockY() > -500) {
-                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, false, r, g, b, a, baseAlpha, 2.0, 2.0, animOffset, warningDist);
+                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, r, g, b, a, baseAlpha, 2.0, 2.0, animOffset, warningDist);
                     }
                 }
                 bufferSource.endBatch(borderRt);
@@ -291,10 +287,10 @@ public final class ArenaBorderRenderer {
                 emitSegmentQuads(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, true, 0.0f, warningDist);
                 if (zone.hasBoundedVerticalRange()) {
                     if (zone.maxBlockY() < 500) {
-                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, maxY, true, r, g, b, a, baseAlpha, 2.0, 2.0, 0.0f, warningDist);
+                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, 0.0f, warningDist);
                     }
                     if (zone.minBlockY() > -500) {
-                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, false, r, g, b, a, baseAlpha, 2.0, 2.0, 0.0f, warningDist);
+                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, r, g, b, a, baseAlpha, 2.0, 2.0, 0.0f, warningDist);
                     }
                 }
                 bufferSource.endBatch(barrierRt);
@@ -308,10 +304,10 @@ public final class ArenaBorderRenderer {
                 emitSegmentQuads(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a * pulse, baseAlpha * pulse, 3.0, 3.0, true, 0.0f, warningDist);
                 if (zone.hasBoundedVerticalRange()) {
                     if (zone.maxBlockY() < 500) {
-                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, maxY, true, r, g, b, a * pulse, baseAlpha * pulse, 3.0, 3.0, 0.0f, warningDist);
+                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, maxY, r, g, b, a * pulse, baseAlpha * pulse, 3.0, 3.0, 0.0f, warningDist);
                     }
                     if (zone.minBlockY() > -500) {
-                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, false, r, g, b, a * pulse, baseAlpha * pulse, 3.0, 3.0, 0.0f, warningDist);
+                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, r, g, b, a * pulse, baseAlpha * pulse, 3.0, 3.0, 0.0f, warningDist);
                     }
                 }
                 bufferSource.endBatch(hexRt);
@@ -324,10 +320,10 @@ public final class ArenaBorderRenderer {
                 emitSegmentQuads(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, true, 0.0f, warningDist);
                 if (zone.hasBoundedVerticalRange()) {
                     if (zone.maxBlockY() < 500) {
-                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, maxY, true, r, g, b, a, baseAlpha, 2.0, 2.0, 0.0f, warningDist);
+                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, maxY, r, g, b, a, baseAlpha, 2.0, 2.0, 0.0f, warningDist);
                     }
                     if (zone.minBlockY() > -500) {
-                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, false, r, g, b, a, baseAlpha, 2.0, 2.0, 0.0f, warningDist);
+                        emitHorizontalCap(consumer, entry, zone.shape(), px, py, pz, cx, cz, rx, rz, minY, r, g, b, a, baseAlpha, 2.0, 2.0, 0.0f, warningDist);
                     }
                 }
                 bufferSource.endBatch(plainRt);
@@ -551,28 +547,27 @@ public final class ArenaBorderRenderer {
         float v1 = isWall ? (float) (minY / vTileScale) + animOffset : 0.0f;
         float v2 = isWall ? (float) (maxY / vTileScale) + animOffset : 1.0f;
 
-        double[][] diamondCorners = new double[][]{
-                {cx, cz - radius},
-                {cx + radius, cz},
-                {cx, cz + radius},
-                {cx - radius, cz}
-        };
-
         double cullDist = Math.max(LOCAL_CULL_DISTANCE, warningDist * 2.0);
         double dy = py < fMinY ? (fMinY - py) : (py > fMaxY ? (py - fMaxY) : 0.0);
 
+        // Zero-allocation iteration over the 4 diamond edges: N->E, E->S, S->W, W->N
         for (int i = 0; i < 4; i++) {
-            double[] p1 = diamondCorners[i];
-            double[] p2 = diamondCorners[(i + 1) % 4];
+            double p1x, p1z, p2x, p2z;
+            switch (i) {
+                case 0 -> { p1x = cx; p1z = cz - radius; p2x = cx + radius; p2z = cz; }
+                case 1 -> { p1x = cx + radius; p1z = cz; p2x = cx; p2z = cz + radius; }
+                case 2 -> { p1x = cx; p1z = cz + radius; p2x = cx - radius; p2z = cz; }
+                default -> { p1x = cx - radius; p1z = cz; p2x = cx; p2z = cz - radius; }
+            }
 
-            double segDx = p2[0] - p1[0];
-            double segDz = p2[1] - p1[1];
+            double segDx = p2x - p1x;
+            double segDz = p2z - p1z;
             double segLen = Math.hypot(segDx, segDz);
             if (segLen < 1e-4) continue;
 
-            double t = ((px - p1[0]) * segDx + (pz - p1[1]) * segDz) / (segLen * segLen);
-            double projX = p1[0] + Math.clamp(t, 0.0, 1.0) * segDx;
-            double projZ = p1[1] + Math.clamp(t, 0.0, 1.0) * segDz;
+            double t = ((px - p1x) * segDx + (pz - p1z) * segDz) / (segLen * segLen);
+            double projX = p1x + Math.clamp(t, 0.0, 1.0) * segDx;
+            double projZ = p1z + Math.clamp(t, 0.0, 1.0) * segDz;
             double distToSeg = Math.hypot(Math.hypot(px - projX, pz - projZ), dy);
 
             if (distToSeg <= warningDist) {
@@ -589,10 +584,10 @@ public final class ArenaBorderRenderer {
                 if ((1.0 - t) * segLen <= cullDist + 16.0) tMax = 1.0;
 
                 if (tMax > tMin) {
-                    double sx = p1[0] + tMin * segDx;
-                    double sz = p1[1] + tMin * segDz;
-                    double ex = p1[0] + tMax * segDx;
-                    double ez = p1[1] + tMax * segDz;
+                    double sx = p1x + tMin * segDx;
+                    double sz = p1z + tMin * segDz;
+                    double ex = p1x + tMax * segDx;
+                    double ez = p1z + tMax * segDz;
 
                     double sStart = i * segLen;
                     double s1 = sStart + tMin * segLen;
@@ -616,28 +611,17 @@ public final class ArenaBorderRenderer {
     ) {
         double dx = x2 - x1;
         double dz = z2 - z1;
-        double ds = s2 - s1;
-        double totalLen = Math.hypot(dx, dz);
-        if (totalLen < 1e-4) return;
+        if ((dx * dx + dz * dz) < 1e-8) return;
 
-        int numSteps = Math.max(1, (int) Math.ceil(totalLen / SEGMENT_LENGTH));
-        double stepFrac = 1.0 / numSteps;
-
-        for (int i = 0; i < numSteps; i++) {
-            double sx = x1 + dx * (i * stepFrac);
-            double sz = z1 + dz * (i * stepFrac);
-            double ex = x1 + dx * ((i + 1) * stepFrac);
-            double ez = z1 + dz * ((i + 1) * stepFrac);
-
-            double curS1 = s1 + ds * (i * stepFrac);
-            double curS2 = s1 + ds * ((i + 1) * stepFrac);
-
-            float u1 = (float) (curS1 / uTileScale) - animOffset;
-            float u2 = (float) (curS2 / uTileScale) - animOffset;
-
-            emitQuad(consumer, entry, (float) sx, fMinY, (float) sz, (float) ex, fMinY, (float) ez,
-                    (float) ex, fMaxY, (float) ez, (float) sx, fMaxY, (float) sz, u1, u2, v1, v2, r, g, b, a);
-        }
+        // Flat walls interpolate UV0 and viewSpacePos linearly on the GPU: 1 quad is visually identical to 64+ subdivided quads
+        float u1 = (float) (s1 / uTileScale) - animOffset;
+        float u2 = (float) (s2 / uTileScale) - animOffset;
+        emitQuad(consumer, entry,
+                (float) x1, fMinY, (float) z1,
+                (float) x2, fMinY, (float) z2,
+                (float) x2, fMaxY, (float) z2,
+                (float) x1, fMaxY, (float) z1,
+                u1, u2, v1, v2, r, g, b, a);
     }
 
     private static void emitHorizontalCap(
@@ -647,7 +631,6 @@ public final class ArenaBorderRenderer {
             double cx, double cz,
             double rx, double rz,
             double planeY,
-            boolean isCeiling,
             float r, float g, float b,
             float globalAlpha,
             float baseAlpha,
@@ -703,11 +686,11 @@ public final class ArenaBorderRenderer {
             return;
         }
 
-        // 3. Render cap quads
+        // 3. Render cap geometry (low-poly exact shapes; eliminates 4,096+ quad sorting spikes)
         switch (shape) {
             case SQUARE, RECTANGLE -> emitRectCap(consumer, entry, px, pz, cx, cz, rx, rz, fY, r, g, b, capAlpha, uTileScale, vTileScale, animOffset, cullDist);
-            case CIRCLE -> emitCircleCap(consumer, entry, px, pz, cx, cz, rx, fY, r, g, b, capAlpha, uTileScale, vTileScale, animOffset, cullDist);
-            case DIAMOND -> emitDiamondCap(consumer, entry, px, pz, cx, cz, rx, fY, r, g, b, capAlpha, uTileScale, vTileScale, animOffset, cullDist);
+            case CIRCLE -> emitCircleCap(consumer, entry, cx, cz, rx, fY, r, g, b, capAlpha, uTileScale, vTileScale, animOffset);
+            case DIAMOND -> emitDiamondCap(consumer, entry, cx, cz, rx, fY, r, g, b, capAlpha, uTileScale, vTileScale, animOffset);
         }
     }
 
@@ -742,168 +725,117 @@ public final class ArenaBorderRenderer {
             return;
         }
 
-        double step = SEGMENT_LENGTH;
-        for (double x = startX; x < endX; x += step) {
-            double nextX = Math.min(x + step, endX);
-            float u1 = (float) (x / uTileScale) - animOffset;
-            float u2 = (float) (nextX / uTileScale) - animOffset;
+        float u1 = (float) (startX / uTileScale) - animOffset;
+        float u2 = (float) (endX / uTileScale) - animOffset;
+        float v1 = (float) (startZ / vTileScale) + animOffset;
+        float v2 = (float) (endZ / vTileScale) + animOffset;
 
-            for (double z = startZ; z < endZ; z += step) {
-                double nextZ = Math.min(z + step, endZ);
-                float v1 = (float) (z / vTileScale) + animOffset;
-                float v2 = (float) (nextZ / vTileScale) + animOffset;
+        emitQuad(consumer, entry,
+                (float) startX, fY, (float) startZ,
+                (float) endX, fY, (float) startZ,
+                (float) endX, fY, (float) endZ,
+                (float) startX, fY, (float) endZ,
+                u1, u2, v1, v2,
+                r, g, b, a);
+    }
 
-                emitQuad(consumer, entry,
-                        (float) x, fY, (float) z,
-                        (float) nextX, fY, (float) z,
-                        (float) nextX, fY, (float) nextZ,
-                        (float) x, fY, (float) nextZ,
-                        u1, u2, v1, v2,
-                        r, g, b, a);
-            }
+    /**
+     * Computes an even segment count in {@code [32, 256]} for circular horizontal caps such that
+     * the maximum chord-to-arc sagitta gap against the circular wall stays below {@code 0.03} blocks
+     * (at most 128 fan quads vs. 4,096–16,384 grid quads).
+     */
+    public static int computeCircleCapSegments(double radius) {
+        if (radius <= 0.1) {
+            return 32;
         }
+        double maxSagitta = 0.03;
+        int bySagitta = radius > maxSagitta
+                ? (int) Math.ceil(Math.PI / Math.acos(1.0 - (maxSagitta / radius)))
+                : 32;
+        int byChord = (int) Math.ceil((2.0 * Math.PI * radius) / 6.0);
+        int raw = Math.max(bySagitta, byChord);
+        int even = (raw + 1) & ~1;
+        return Math.clamp(even, 32, 256);
     }
 
     private static void emitCircleCap(
             VertexConsumer consumer, PoseStack.Pose entry,
-            double px, double pz,
             double cx, double cz,
             double radius,
             float fY,
             float r, float g, float b, float a,
             double uTileScale, double vTileScale,
-            float animOffset,
-            double cullDist
+            float animOffset
     ) {
-        double minX = cx - radius;
-        double maxX = cx + radius;
-        double minZ = cz - radius;
-        double maxZ = cz + radius;
-
-        double startX = Math.max(minX, px - cullDist);
-        double endX = Math.min(maxX, px + cullDist);
-        double startZ = Math.max(minZ, pz - cullDist);
-        double endZ = Math.min(maxZ, pz + cullDist);
-
-        if (startX >= endX || startZ >= endZ) {
+        if (radius <= 0.1) {
             return;
         }
+        // Even segment count in [32, 256]: paired into convex fan quads (center, rim[i], rim[i+1], rim[i+2]) = 16..128 quads total
+        int segments = computeCircleCapSegments(radius);
+        double angleStep = (2.0 * Math.PI) / segments;
 
-        double step = SEGMENT_LENGTH;
+        float fcx = (float) cx;
+        float fcz = (float) cz;
+        float uCenter = (float) (cx / uTileScale) - animOffset;
+        float vCenter = (float) (cz / vTileScale) + animOffset;
 
-        for (double x = startX; x < endX; x += step) {
-            double nextX = Math.min(x + step, endX);
+        for (int i = 0; i < segments; i += 2) {
+            double a0 = i * angleStep;
+            double a1 = (i + 1) * angleStep;
+            double a2 = ((i + 2) % segments) * angleStep;
 
-            for (double z = startZ; z < endZ; z += step) {
-                double nextZ = Math.min(z + step, endZ);
+            double x0 = cx + Math.cos(a0) * radius;
+            double z0 = cz + Math.sin(a0) * radius;
+            double x1 = cx + Math.cos(a1) * radius;
+            double z1 = cz + Math.sin(a1) * radius;
+            double x2 = cx + Math.cos(a2) * radius;
+            double z2 = cz + Math.sin(a2) * radius;
 
-                double clampedX = Math.clamp(cx, x, nextX);
-                double clampedZ = Math.clamp(cz, z, nextZ);
-                if (Math.hypot(clampedX - cx, clampedZ - cz) > radius) {
-                    continue;
-                }
+            float u0 = (float) (x0 / uTileScale) - animOffset;
+            float v0 = (float) (z0 / vTileScale) + animOffset;
+            float u1 = (float) (x1 / uTileScale) - animOffset;
+            float v1 = (float) (z1 / vTileScale) + animOffset;
+            float u2 = (float) (x2 / uTileScale) - animOffset;
+            float v2 = (float) (z2 / vTileScale) + animOffset;
 
-                double d1 = Math.hypot(x - cx, z - cz);
-                double d2 = Math.hypot(nextX - cx, z - cz);
-                double d3 = Math.hypot(nextX - cx, nextZ - cz);
-                double d4 = Math.hypot(x - cx, nextZ - cz);
-
-                double p1x = x, p1z = z;
-                double p2x = nextX, p2z = z;
-                double p3x = nextX, p3z = nextZ;
-                double p4x = x, p4z = nextZ;
-
-                if (d1 > radius) { double s = radius / d1; p1x = cx + (x - cx) * s; p1z = cz + (z - cz) * s; }
-                if (d2 > radius) { double s = radius / d2; p2x = cx + (nextX - cx) * s; p2z = cz + (z - cz) * s; }
-                if (d3 > radius) { double s = radius / d3; p3x = cx + (nextX - cx) * s; p3z = cz + (nextZ - cz) * s; }
-                if (d4 > radius) { double s = radius / d4; p4x = cx + (x - cx) * s; p4z = cz + (nextZ - cz) * s; }
-
-                float u1 = (float) (p1x / uTileScale) - animOffset;
-                float v1 = (float) (p1z / vTileScale) + animOffset;
-                float u2 = (float) (p2x / uTileScale) - animOffset;
-                float v2 = (float) (p2z / vTileScale) + animOffset;
-                float u3 = (float) (p3x / uTileScale) - animOffset;
-                float v3 = (float) (p3z / vTileScale) + animOffset;
-                float u4 = (float) (p4x / uTileScale) - animOffset;
-                float v4 = (float) (p4z / vTileScale) + animOffset;
-
-                consumer.addVertex(entry, (float) p1x, fY, (float) p1z).setColor(r, g, b, a).setUv(u1, v1).setLight(PACKED_FULL_BRIGHT);
-                consumer.addVertex(entry, (float) p2x, fY, (float) p2z).setColor(r, g, b, a).setUv(u2, v2).setLight(PACKED_FULL_BRIGHT);
-                consumer.addVertex(entry, (float) p3x, fY, (float) p3z).setColor(r, g, b, a).setUv(u3, v3).setLight(PACKED_FULL_BRIGHT);
-                consumer.addVertex(entry, (float) p4x, fY, (float) p4z).setColor(r, g, b, a).setUv(u4, v4).setLight(PACKED_FULL_BRIGHT);
-            }
+            consumer.addVertex(entry, fcx, fY, fcz).setColor(r, g, b, a).setUv(uCenter, vCenter).setLight(PACKED_FULL_BRIGHT);
+            consumer.addVertex(entry, (float) x0, fY, (float) z0).setColor(r, g, b, a).setUv(u0, v0).setLight(PACKED_FULL_BRIGHT);
+            consumer.addVertex(entry, (float) x1, fY, (float) z1).setColor(r, g, b, a).setUv(u1, v1).setLight(PACKED_FULL_BRIGHT);
+            consumer.addVertex(entry, (float) x2, fY, (float) z2).setColor(r, g, b, a).setUv(u2, v2).setLight(PACKED_FULL_BRIGHT);
         }
     }
 
     private static void emitDiamondCap(
             VertexConsumer consumer, PoseStack.Pose entry,
-            double px, double pz,
             double cx, double cz,
             double radius,
             float fY,
             float r, float g, float b, float a,
             double uTileScale, double vTileScale,
-            float animOffset,
-            double cullDist
+            float animOffset
     ) {
-        double minX = cx - radius;
-        double maxX = cx + radius;
-        double minZ = cz - radius;
-        double maxZ = cz + radius;
-
-        double startX = Math.max(minX, px - cullDist);
-        double endX = Math.min(maxX, px + cullDist);
-        double startZ = Math.max(minZ, pz - cullDist);
-        double endZ = Math.min(maxZ, pz + cullDist);
-
-        if (startX >= endX || startZ >= endZ) {
+        if (radius <= 0.1) {
             return;
         }
+        // A diamond is already a single convex rotated square: 1 quad seals all 4 walls with exact affine UVs
+        double p1x = cx, p1z = cz - radius;
+        double p2x = cx + radius, p2z = cz;
+        double p3x = cx, p3z = cz + radius;
+        double p4x = cx - radius, p4z = cz;
 
-        double step = SEGMENT_LENGTH;
+        float u1 = (float) (p1x / uTileScale) - animOffset;
+        float v1 = (float) (p1z / vTileScale) + animOffset;
+        float u2 = (float) (p2x / uTileScale) - animOffset;
+        float v2 = (float) (p2z / vTileScale) + animOffset;
+        float u3 = (float) (p3x / uTileScale) - animOffset;
+        float v3 = (float) (p3z / vTileScale) + animOffset;
+        float u4 = (float) (p4x / uTileScale) - animOffset;
+        float v4 = (float) (p4z / vTileScale) + animOffset;
 
-        for (double x = startX; x < endX; x += step) {
-            double nextX = Math.min(x + step, endX);
-
-            for (double z = startZ; z < endZ; z += step) {
-                double nextZ = Math.min(z + step, endZ);
-
-                double clampedX = Math.clamp(cx, x, nextX);
-                double clampedZ = Math.clamp(cz, z, nextZ);
-                if (Math.abs(clampedX - cx) + Math.abs(clampedZ - cz) > radius) {
-                    continue;
-                }
-
-                double d1 = Math.abs(x - cx) + Math.abs(z - cz);
-                double d2 = Math.abs(nextX - cx) + Math.abs(z - cz);
-                double d3 = Math.abs(nextX - cx) + Math.abs(nextZ - cz);
-                double d4 = Math.abs(x - cx) + Math.abs(nextZ - cz);
-
-                double p1x = x, p1z = z;
-                double p2x = nextX, p2z = z;
-                double p3x = nextX, p3z = nextZ;
-                double p4x = x, p4z = nextZ;
-
-                if (d1 > radius) { double s = radius / d1; p1x = cx + (x - cx) * s; p1z = cz + (z - cz) * s; }
-                if (d2 > radius) { double s = radius / d2; p2x = cx + (nextX - cx) * s; p2z = cz + (z - cz) * s; }
-                if (d3 > radius) { double s = radius / d3; p3x = cx + (nextX - cx) * s; p3z = cz + (nextZ - cz) * s; }
-                if (d4 > radius) { double s = radius / d4; p4x = cx + (x - cx) * s; p4z = cz + (nextZ - cz) * s; }
-
-                float u1 = (float) (p1x / uTileScale) - animOffset;
-                float v1 = (float) (p1z / vTileScale) + animOffset;
-                float u2 = (float) (p2x / uTileScale) - animOffset;
-                float v2 = (float) (p2z / vTileScale) + animOffset;
-                float u3 = (float) (p3x / uTileScale) - animOffset;
-                float v3 = (float) (p3z / vTileScale) + animOffset;
-                float u4 = (float) (p4x / uTileScale) - animOffset;
-                float v4 = (float) (p4z / vTileScale) + animOffset;
-
-                consumer.addVertex(entry, (float) p1x, fY, (float) p1z).setColor(r, g, b, a).setUv(u1, v1).setLight(PACKED_FULL_BRIGHT);
-                consumer.addVertex(entry, (float) p2x, fY, (float) p2z).setColor(r, g, b, a).setUv(u2, v2).setLight(PACKED_FULL_BRIGHT);
-                consumer.addVertex(entry, (float) p3x, fY, (float) p3z).setColor(r, g, b, a).setUv(u3, v3).setLight(PACKED_FULL_BRIGHT);
-                consumer.addVertex(entry, (float) p4x, fY, (float) p4z).setColor(r, g, b, a).setUv(u4, v4).setLight(PACKED_FULL_BRIGHT);
-            }
-        }
+        consumer.addVertex(entry, (float) p1x, fY, (float) p1z).setColor(r, g, b, a).setUv(u1, v1).setLight(PACKED_FULL_BRIGHT);
+        consumer.addVertex(entry, (float) p2x, fY, (float) p2z).setColor(r, g, b, a).setUv(u2, v2).setLight(PACKED_FULL_BRIGHT);
+        consumer.addVertex(entry, (float) p3x, fY, (float) p3z).setColor(r, g, b, a).setUv(u3, v3).setLight(PACKED_FULL_BRIGHT);
+        consumer.addVertex(entry, (float) p4x, fY, (float) p4z).setColor(r, g, b, a).setUv(u4, v4).setLight(PACKED_FULL_BRIGHT);
     }
 
     private static void emitPillars(
@@ -955,26 +887,25 @@ public final class ArenaBorderRenderer {
                 emitPillarQuad(consumer, entry, px1 - tanX, pz1 - tanZ, px1 + tanX, pz1 + tanZ, fMinY, fMaxY, r, g, b, wallAlpha);
             }
         } else if (shape == ArenaShape.DIAMOND) {
-            double[][] diamondCorners = new double[][]{
-                    {cx, cz - rx},
-                    {cx + rx, cz},
-                    {cx, cz + rx},
-                    {cx - rx, cz}
-            };
             for (int i = 0; i < 4; i++) {
-                double[] p1 = diamondCorners[i];
-                double[] p2 = diamondCorners[(i + 1) % 4];
-                double segDx = p2[0] - p1[0];
-                double segDz = p2[1] - p1[1];
+                double p1x, p1z, p2x, p2z;
+                switch (i) {
+                    case 0 -> { p1x = cx; p1z = cz - rx; p2x = cx + rx; p2z = cz; }
+                    case 1 -> { p1x = cx + rx; p1z = cz; p2x = cx; p2z = cz + rx; }
+                    case 2 -> { p1x = cx; p1z = cz + rx; p2x = cx - rx; p2z = cz; }
+                    default -> { p1x = cx - rx; p1z = cz; p2x = cx; p2z = cz - rx; }
+                }
+                double segDx = p2x - p1x;
+                double segDz = p2z - p1z;
                 double segLen = Math.hypot(segDx, segDz);
                 if (segLen < 1e-4) continue;
 
                 double tanX = (segDx / segLen) * halfWidth;
                 double tanZ = (segDz / segLen) * halfWidth;
 
-                double t = ((px - p1[0]) * segDx + (pz - p1[1]) * segDz) / (segLen * segLen);
-                double projX = p1[0] + Math.clamp(t, 0.0, 1.0) * segDx;
-                double projZ = p1[1] + Math.clamp(t, 0.0, 1.0) * segDz;
+                double t = ((px - p1x) * segDx + (pz - p1z) * segDz) / (segLen * segLen);
+                double projX = p1x + Math.clamp(t, 0.0, 1.0) * segDx;
+                double projZ = p1z + Math.clamp(t, 0.0, 1.0) * segDz;
                 double distToSeg = Math.hypot(Math.hypot(px - projX, pz - projZ), dy);
 
                 if (distToSeg <= warningDist && distToSeg <= LOCAL_CULL_DISTANCE + 4.0) {
@@ -994,8 +925,8 @@ public final class ArenaBorderRenderer {
                     int kStart = Math.max(0, (int) Math.ceil(tMin / tStep));
                     int kEnd = Math.min(count, (int) Math.floor(tMax / tStep));
                     for (int k = kStart; k <= kEnd; k++) {
-                        float pillX = (float) (p1[0] + k * tStep * segDx);
-                        float pillZ = (float) (p1[1] + k * tStep * segDz);
+                        float pillX = (float) (p1x + k * tStep * segDx);
+                        float pillZ = (float) (p1z + k * tStep * segDz);
                         emitPillarQuad(consumer, entry, (float) (pillX - tanX), (float) (pillZ - tanZ),
                                 (float) (pillX + tanX), (float) (pillZ + tanZ), fMinY, fMaxY, r, g, b, wallAlpha);
                     }

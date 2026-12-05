@@ -44,15 +44,23 @@ public record ArenaChunkTrackingView(
         return center.z + trackRadiusZ + 1;
     }
 
-    @Override
-    public boolean contains(int x, int z, boolean includeOuterRing) {
-        int dx = Math.abs(x - center.x);
-        int dz = Math.abs(z - center.z);
+    public static boolean contains(
+            int centerChunkX,
+            int centerChunkZ,
+            int trackRadiusX,
+            int trackRadiusZ,
+            ArenaShape shape,
+            int x,
+            int z,
+            boolean includeOuterRing
+    ) {
+        int dx = Math.abs(x - centerChunkX);
+        int dz = Math.abs(z - centerChunkZ);
 
         return switch (shape) {
             case CIRCLE -> ChunkTrackingView.isWithinDistance(
-                    center.x,
-                    center.z,
+                    centerChunkX,
+                    centerChunkZ,
                     trackRadiusX,
                     x,
                     z,
@@ -78,6 +86,20 @@ public record ArenaChunkTrackingView(
                 yield dx <= rx && dz <= rz;
             }
         };
+    }
+
+    public boolean matchesZone(ArenaZone zone) {
+        return zone != null
+                && center.x == zone.centerChunkX()
+                && center.z == zone.centerChunkZ()
+                && trackRadiusX == zone.chunkTrackingRadiusX()
+                && trackRadiusZ == zone.chunkTrackingRadiusZ()
+                && shape == zone.shape();
+    }
+
+    @Override
+    public boolean contains(int x, int z, boolean includeOuterRing) {
+        return contains(center.x, center.z, trackRadiusX, trackRadiusZ, shape, x, z, includeOuterRing);
     }
 
     @Override

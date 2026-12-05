@@ -33,12 +33,53 @@ public final class ModNetwork {
         );
     }
 
+    public static boolean isScmeClient(ServerPlayer player) {
+        return player != null
+                && player.connection != null
+                && player.connection.hasChannel(S2CArenaLockSyncPayload.TYPE);
+    }
+
+    /**
+     * Determines whether the server should transmit a {@code ClientboundSetChunkCacheRadiusPacket}
+     * to manage a player's client chunk-cache ring buffer during arena lock/unlock transitions.
+     * <p>
+     * SCME-enabled clients expand and restore {@code ClientChunkCache} directly via
+     * {@link S2CArenaLockSyncPayload} and {@code ClientChunkCacheMixin} without mutating
+     * {@code Options.serverRenderDistance} (avoiding dedicated-server renderer reload freezes).
+     * Non-SCME (vanilla) clients still require server cache-radius packets to expand on enter
+     * and restore {@code serverViewDistance} on exit/portal/death.
+     */
+    public static boolean shouldSendCacheRadiusPacket(boolean hasScmeChannel) {
+        return !hasScmeChannel;
+    }
+
+    /**
+     * Computes the {@code ClientboundSetChunkCacheRadiusPacket} radius for a non-SCME (vanilla) client:
+     * {@code max(serverViewDistance, activeLock.chunkTrackingRadius())} while locked, or
+     * {@code serverViewDistance} when unlocked/untracked.
+     */
+    public static int computeVanillaClientCacheRadius(int serverViewDistance, ArenaZone activeLock) {
+        int base = Math.max(2, serverViewDistance);
+        return activeLock != null ? Math.max(base, activeLock.chunkTrackingRadius()) : base;
+    }
+
+    /**
+     * Returns {@code true} when {@code ClientChunkCache} is shrinking ({@code nextRadius < previousRadius})
+     * and therefore MUST update its view center BEFORE resizing storage so chunks around the new center
+     * are not silently discarded by {@code ClientChunkCache.updateViewRadius}.
+     * When expanding ({@code nextRadius >= previousRadius}), storage should resize first so chunks around
+     * the old center that overlap the new center are copied into the larger ring buffer.
+     */
+    public static boolean shouldRecenterBeforeCacheResize(int previousRadius, int nextRadius) {
+        return nextRadius < previousRadius;
+    }
+
     public static void sendLockSyncToClient(ServerPlayer player, ArenaZone zone) {
         sendLockSyncToClient(player, zone, ArenaDetector.getBossMatchedEntity(player));
     }
 
     public static void sendLockSyncToClient(ServerPlayer player, ArenaZone zone, String bossMatchedEntity) {
-        if (player.connection != null && player.connection.hasChannel(S2CArenaLockSyncPayload.TYPE)) {
+        if (isScmeClient(player)) {
             PacketDistributor.sendToPlayer(player, S2CArenaLockSyncPayload.fromZone(zone, bossMatchedEntity));
         }
     }
@@ -52,7 +93,7 @@ public final class ModNetwork {
     }
 
     public static void sendUnlockSyncToClient(ServerPlayer player, String releaseReason, String bossMatchedEntity) {
-        if (player.connection != null && player.connection.hasChannel(S2CArenaLockSyncPayload.TYPE)) {
+        if (isScmeClient(player)) {
             PacketDistributor.sendToPlayer(player, S2CArenaLockSyncPayload.unlocked(releaseReason, bossMatchedEntity));
         }
     }

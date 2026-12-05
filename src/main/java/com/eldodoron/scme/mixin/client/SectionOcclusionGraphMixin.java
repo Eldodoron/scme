@@ -8,10 +8,10 @@ import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
-import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.util.Mth;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -20,7 +20,7 @@ import javax.annotation.Nullable;
 
 /**
  * Decouples Vanilla's BFS occlusion graph boundary check from the camera's coordinates
- * while inside an Arena, evaluating the boundary against the Arena Center instead.
+ * while inside an Arena, evaluating the shape-aware boundary against the Arena Center instead.
  * <p>
  * The BFS seed still begins at the player's real camera eyes for accurate line-of-sight
  * occlusion culling, while allowing traversal all the way across the arena diameter (2 * R).
@@ -32,21 +32,21 @@ public class SectionOcclusionGraphMixin {
     @Nullable
     private ViewArea viewArea;
 
+    @Unique
+    private boolean Scme$isSectionWithinArenaShape(ArenaZone zone, BlockPos cameraPos, int sectionX, int sectionZ) {
+        int camSectionX = SectionPos.blockToSectionCoord(cameraPos.getX());
+        int camSectionZ = SectionPos.blockToSectionCoord(cameraPos.getZ());
+        int maxView = this.viewArea.getViewDistance();
+        return ClientArenaState.isSectionWithinArenaView(zone, camSectionX, camSectionZ, sectionX, sectionZ, maxView);
+    }
+
     @Inject(method = "isInViewDistance", at = @At("HEAD"), cancellable = true)
     private void Scme$checkArenaViewDistance(BlockPos cameraPos, BlockPos targetOrigin, CallbackInfoReturnable<Boolean> cir) {
         ArenaZone zone = ClientArenaState.getActiveZone();
         if (zone != null && this.viewArea != null) {
             int sectionX = SectionPos.blockToSectionCoord(targetOrigin.getX());
             int sectionZ = SectionPos.blockToSectionCoord(targetOrigin.getZ());
-            int effectiveRadius = Math.min(zone.chunkTrackingRadius(), this.viewArea.getViewDistance());
-            boolean inside = ChunkTrackingView.isInViewDistance(
-                    zone.centerChunkX(),
-                    zone.centerChunkZ(),
-                    effectiveRadius,
-                    sectionX,
-                    sectionZ
-            );
-            cir.setReturnValue(inside);
+            cir.setReturnValue(Scme$isSectionWithinArenaShape(zone, cameraPos, sectionX, sectionZ));
         }
     }
 
@@ -62,17 +62,21 @@ public class SectionOcclusionGraphMixin {
             BlockPos targetOrigin = section.getRelativeOrigin(direction);
             int sectionX = SectionPos.blockToSectionCoord(targetOrigin.getX());
             int sectionZ = SectionPos.blockToSectionCoord(targetOrigin.getZ());
-            int effectiveRadius = Math.min(zone.chunkTrackingRadius(), this.viewArea.getViewDistance());
-            if (!ChunkTrackingView.isInViewDistance(zone.centerChunkX(), zone.centerChunkZ(), effectiveRadius, sectionX, sectionZ)) {
+            if (!Scme$isSectionWithinArenaShape(zone, cameraPos, sectionX, sectionZ)) {
                 cir.setReturnValue(null);
                 return;
             }
-            int maxVerticalBlocks = Math.max(this.viewArea.getViewDistance(), zone.chunkRadius() * 2 + 2) * 16;
+            int maxVerticalBlocks = Math.max(this.viewArea.getViewDistance(), zone.chunkTrackingRadius() * 2 + 2) * 16;
             if (Mth.abs(cameraPos.getY() - targetOrigin.getY()) > maxVerticalBlocks) {
                 cir.setReturnValue(null);
                 return;
             }
-            cir.setReturnValue(((ViewAreaAccessor) this.viewArea).Scme$invokeGetRenderSectionAt(targetOrigin));
+            SectionRenderDispatcher.RenderSection candidate = ((ViewAreaAccessor) this.viewArea).Scme$invokeGetRenderSectionAt(targetOrigin);
+            if (candidate == null || !candidate.getOrigin().equals(targetOrigin)) {
+                cir.setReturnValue(null);
+                return;
+            }
+            cir.setReturnValue(candidate);
         }
     }
 }

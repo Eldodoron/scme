@@ -1,5 +1,6 @@
 package com.eldodoron.Scme.client.gui;
 
+import com.eldodoron.Scme.Scme;
 import com.eldodoron.Scme.client.ClientArenaState;
 import com.eldodoron.Scme.config.ConfigPersistenceManager;
 import com.eldodoron.Scme.config.ScmeConfig;
@@ -23,6 +24,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -232,9 +234,7 @@ public final class ClothConfigIntegration {
             int effectiveSky = Math.clamp(skyHeadroomBlocks, 0, 128);
             int effectiveVExit = Math.clamp(verticalExitBufferBlocks, 4, 64);
             StructureArenaProfiles.Profile builtIn = StructureArenaProfiles.getBuiltInProfile(structureId);
-            int effectiveVEnter = builtIn != null
-                    ? Math.max(baseProfile.verticalEnterPaddingBlocks(), builtIn.verticalEnterPaddingBlocks())
-                    : baseProfile.verticalEnterPaddingBlocks();
+            int effectiveVEnter = baseProfile.verticalEnterPaddingBlocks();
 
             StructureArenaProfiles.Profile updated = new StructureArenaProfiles.Profile(
                     structureId,
@@ -330,11 +330,16 @@ public final class ClothConfigIntegration {
                         Component.translatable("config.scme.general.enabled.tooltip.1"),
                         Component.translatable("config.scme.general.enabled.tooltip.2")
                 )
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.ENABLED.set(val);
+                .setSaveConsumer(val -> {
+                    if (val != currentEnabled) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.ENABLED.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         GuiActivationMode currentGuiMode = GuiActivationMode.fromCoreMode(ArenaActivationMode.getGlobalMode());
@@ -349,7 +354,11 @@ public final class ClothConfigIntegration {
                         Component.translatable("config.scme.general.activation_mode.tooltip.2"),
                         Component.translatable("config.scme.general.activation_mode.tooltip.3")
                 )
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> ConfigPersistenceManager.saveGlobalMode(val.toCoreMode())))
+                .setSaveConsumer(val -> {
+                    if (val != currentGuiMode) {
+                        pendingSaveActions.add(() -> ConfigPersistenceManager.saveGlobalMode(val.toCoreMode()));
+                    }
+                })
                 .build());
 
         // Generic fallback configuration
@@ -367,11 +376,16 @@ public final class ClothConfigIntegration {
                 .setDefaultValue(ArenaShape.SQUARE)
                 .setEnumNameProvider(e -> Component.literal(((ArenaShape) e).displayName()))
                 .setTooltip(Component.translatable("config.scme.general.fallback_shape.tooltip"))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.BOSS_STRUCTURE_FALLBACK_SHAPE.set(val.id());
+                .setSaveConsumer(val -> {
+                    if (val != currentFallbackShape) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.BOSS_STRUCTURE_FALLBACK_SHAPE.set(val.id());
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         int currentExtraChunks = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -386,11 +400,17 @@ public final class ClothConfigIntegration {
                         Component.translatable("config.scme.general.extra_chunk_margin.tooltip.1"),
                         Component.translatable("config.scme.general.extra_chunk_margin.tooltip.2")
                 )
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.BOSS_STRUCTURE_EXTRA_CHUNK_MARGIN.set(Math.clamp(val, 0, 6));
+                .setSaveConsumer(val -> {
+                    int clamped = Math.clamp(val, 0, 6);
+                    if (clamped != currentExtraChunks) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.BOSS_STRUCTURE_EXTRA_CHUNK_MARGIN.set(clamped);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         int currentMinChunkRadius = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -402,11 +422,17 @@ public final class ClothConfigIntegration {
                 .setDefaultValue(3)
                 .setTextGetter(v -> Component.literal(v + " Chunks (" + (v * BLOCKS_PER_CHUNK) + "m radius)"))
                 .setTooltip(Component.translatable("config.scme.general.min_chunk_radius.tooltip"))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.BOSS_STRUCTURE_MIN_CHUNK_RADIUS.set(Math.clamp(val, 2, 16));
+                .setSaveConsumer(val -> {
+                    int clamped = Math.clamp(val, 2, 16);
+                    if (clamped != currentMinChunkRadius) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.BOSS_STRUCTURE_MIN_CHUNK_RADIUS.set(clamped);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         int currentEnterPaddingChunks = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -420,11 +446,17 @@ public final class ClothConfigIntegration {
                         ? Component.literal("0 Chunks (Exact Structure Boundary)")
                         : Component.literal(v + (v == 1 ? " Chunk (" : " Chunks (") + (v * BLOCKS_PER_CHUNK) + " blocks)"))
                 .setTooltip(Component.translatable("config.scme.general.enter_threshold_chunks.tooltip"))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.BOSS_STRUCTURE_ENTER_PADDING_CHUNKS.set(Math.clamp(val, 0, 6));
+                .setSaveConsumer(val -> {
+                    int clamped = Math.clamp(val, 0, 6);
+                    if (clamped != currentEnterPaddingChunks) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.BOSS_STRUCTURE_ENTER_PADDING_CHUNKS.set(clamped);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         int currentLeaveChunks = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -443,6 +475,7 @@ public final class ClothConfigIntegration {
                     int clamped = Math.clamp(val, 1, 6);
                     if (ScmeConfig.COMMON_SPEC.isLoaded() && clamped != currentLeaveChunks) {
                         ScmeConfig.BOSS_STRUCTURE_HYSTERESIS_BUFFER.set(clamped * BLOCKS_PER_CHUNK);
+                        ConfigPersistenceManager.markTomlDirty();
                     }
                 }))
                 .build());
@@ -456,11 +489,17 @@ public final class ClothConfigIntegration {
                 .setDefaultValue(20)
                 .setTextGetter(v -> Component.literal("+" + v + " Blocks"))
                 .setTooltip(Component.translatable("config.scme.general.fallback_sky_headroom.tooltip"))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.BOSS_STRUCTURE_EXTRA_SKY_HEADROOM.set(Math.clamp(val, 0, 128));
+                .setSaveConsumer(val -> {
+                    int clamped = Math.clamp(val, 0, 128);
+                    if (clamped != currentFallbackSky) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.BOSS_STRUCTURE_EXTRA_SKY_HEADROOM.set(clamped);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         int currentFallbackVExit = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -472,11 +511,17 @@ public final class ClothConfigIntegration {
                 .setDefaultValue(16)
                 .setTextGetter(v -> Component.literal("+" + v + " Blocks"))
                 .setTooltip(Component.translatable("config.scme.general.fallback_vertical_leave.tooltip"))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.BOSS_STRUCTURE_VERTICAL_EXIT_BUFFER.set(Math.clamp(val, 4, 64));
+                .setSaveConsumer(val -> {
+                    int clamped = Math.clamp(val, 4, 64);
+                    if (clamped != currentFallbackVExit) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.BOSS_STRUCTURE_VERTICAL_EXIT_BUFFER.set(clamped);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         int currentMinSpanSum = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -495,11 +540,17 @@ public final class ClothConfigIntegration {
                         Component.translatable("config.scme.general.min_horizontal_span_sum.tooltip.3"),
                         Component.translatable("config.scme.general.min_horizontal_span_sum.tooltip.4")
                 )
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.set(Math.clamp(val, 0, 2000));
+                .setSaveConsumer(val -> {
+                    int clamped = Math.clamp(val, 0, 2000);
+                    if (clamped != currentMinSpanSum) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.set(clamped);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         boolean currentConsiderAll = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -513,11 +564,16 @@ public final class ClothConfigIntegration {
                         Component.translatable("config.scme.general.consider_all_structures.tooltip.2"),
                         Component.translatable("config.scme.general.consider_all_structures.tooltip.3")
                 )
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.CONSIDER_ALL_STRUCTURES.set(val);
+                .setSaveConsumer(val -> {
+                    if (val != currentConsiderAll) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.CONSIDER_ALL_STRUCTURES.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         generalTab.addEntry(fallbackSub.build());
@@ -533,11 +589,16 @@ public final class ClothConfigIntegration {
                         Component.translatable("config.scme.general.clear_fog.tooltip.1"),
                         Component.translatable("config.scme.general.clear_fog.tooltip.2")
                 )
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.EXPAND_FOG_AND_DEPTH_ENVELOPE.set(val);
+                .setSaveConsumer(val -> {
+                    if (val != currentClearFog) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.EXPAND_FOG_AND_DEPTH_ENVELOPE.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         // In-World Arena Borders & Forcefield Configuration
@@ -545,12 +606,12 @@ public final class ClothConfigIntegration {
                 .setExpanded(true)
                 .setTooltip(Component.translatable("config.scme.category.borders.tooltip"));
 
-        ArenaBorderStyle currentGlobalBorderStyle = ScmeConfig.COMMON_SPEC.isLoaded()
+        ArenaBorderStyle parsedGlobalBorderStyle = ScmeConfig.COMMON_SPEC.isLoaded()
                 ? ArenaBorderStyle.fromString(ScmeConfig.GLOBAL_BORDER_STYLE.get(), ArenaBorderStyle.OFF)
                 : ArenaBorderStyle.OFF;
-        if (currentGlobalBorderStyle == ArenaBorderStyle.DEFAULT) {
-            currentGlobalBorderStyle = ArenaBorderStyle.OFF;
-        }
+        final ArenaBorderStyle currentGlobalBorderStyle = parsedGlobalBorderStyle == ArenaBorderStyle.DEFAULT
+                ? ArenaBorderStyle.OFF
+                : parsedGlobalBorderStyle;
         borderSub.add(eb.startSelector(
                         Component.translatable("config.scme.borders.global_style"),
                         ArenaBorderStyle.concreteValues(),
@@ -559,13 +620,18 @@ public final class ClothConfigIntegration {
                 .setNameProvider(e -> Component.literal(e.displayName()))
                 .setTooltip(
                         Component.literal("Authentic barrier icons, honeycomb forcefield grid, plain colored barrier, or light pillars."),
-                        Component.literal("Renders purely via world geometry in AFTER_TRANSLUCENT_BLOCKS without altering Minecraft fog.")
+                        Component.literal("Renders purely via world geometry in AFTER_WEATHER without altering Minecraft fog.")
                 )
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.GLOBAL_BORDER_STYLE.set(val.id());
+                .setSaveConsumer(val -> {
+                    if (val != currentGlobalBorderStyle) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.GLOBAL_BORDER_STYLE.set(val.id());
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         double currentGlobalAlpha = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -577,26 +643,36 @@ public final class ClothConfigIntegration {
                 .setDefaultValue(80)
                 .setTextGetter(v -> Component.literal(v + "%"))
                 .setTooltip(Component.literal("Global barrier opacity and transparency level (10% to 100%)."))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.GLOBAL_BORDER_ALPHA.set(Math.clamp(val / 100.0, 0.10, 1.00));
+                .setSaveConsumer(val -> {
+                    if (val != (int) Math.round(currentGlobalAlpha * 100)) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.GLOBAL_BORDER_ALPHA.set(Math.clamp(val / 100.0, 0.10, 1.00));
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         int currentGlobalColor = ScmeConfig.COMMON_SPEC.isLoaded()
-                ? com.eldodoron.Scme.client.border.ArenaBorderColorHelper.parseColor(ScmeConfig.GLOBAL_BORDER_COLOR.get(), 0xFFFFFF)
-                : 0xFFFFFF;
+                ? com.eldodoron.Scme.client.border.ArenaBorderColorHelper.parseColor(ScmeConfig.GLOBAL_BORDER_COLOR.get(), 0x3399FF)
+                : 0x3399FF;
         borderSub.add(eb.startColorField(
                         Component.translatable("config.scme.borders.global_color"),
                         currentGlobalColor)
-                .setDefaultValue(0xFFFFFF)
+                .setDefaultValue(0x3399FF)
                 .setTooltip(Component.literal("Global fallback border color when structures do not have an explicit color assigned."))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.GLOBAL_BORDER_COLOR.set(com.eldodoron.Scme.client.border.ArenaBorderColorHelper.formatHex(val));
+                .setSaveConsumer(val -> {
+                    if (val != null && (val & 0xFFFFFF) != (currentGlobalColor & 0xFFFFFF)) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.GLOBAL_BORDER_COLOR.set(com.eldodoron.Scme.client.border.ArenaBorderColorHelper.formatHex(val));
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         double currentProximityScale = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -608,11 +684,16 @@ public final class ClothConfigIntegration {
                 .setDefaultValue(5)
                 .setTextGetter(v -> Component.literal(v + "% of arena diameter"))
                 .setTooltip(Component.literal("Proximity warning threshold as a percentage of arena scale (e.g. 5% = 16 blocks for R=10). Returns early with 0 draw calls when further away."))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.BORDER_WARNING_DISTANCE_SCALE.set(Math.clamp(val / 100.0, 0.01, 0.50));
+                .setSaveConsumer(val -> {
+                    if (val != (int) Math.round(currentProximityScale * 100)) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.BORDER_WARNING_DISTANCE_SCALE.set(Math.clamp(val / 100.0, 0.01, 0.50));
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         int currentMinWarning = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -624,41 +705,17 @@ public final class ClothConfigIntegration {
                 .setDefaultValue(8)
                 .setTextGetter(v -> Component.literal(v + " Blocks"))
                 .setTooltip(Component.literal("Minimum safe warning distance in blocks so smaller arenas always have a visible warning buffer."))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.BORDER_MIN_WARNING_DISTANCE.set(Math.clamp(val, 4, 64));
+                .setSaveConsumer(val -> {
+                    int clamped = Math.clamp(val, 4, 64);
+                    if (clamped != currentMinWarning) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.BORDER_MIN_WARNING_DISTANCE.set(clamped);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
-                .build());
-
-        boolean currentDissolve = !ScmeConfig.COMMON_SPEC.isLoaded()
-                || ScmeConfig.ENABLE_CHUNK_DISSOLVE.get();
-        borderSub.add(eb.startBooleanToggle(
-                        Component.translatable("config.scme.borders.chunk_dissolve"),
-                        currentDissolve)
-                .setDefaultValue(true)
-                .setTooltip(Component.translatable("config.scme.borders.chunk_dissolve.tooltip"))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.ENABLE_CHUNK_DISSOLVE.set(val);
-                    }
-                }))
-                .build());
-
-        int currentDissolveTicks = ScmeConfig.COMMON_SPEC.isLoaded()
-                ? ScmeConfig.CHUNK_DISSOLVE_DURATION_TICKS.get()
-                : 12;
-        borderSub.add(eb.startIntSlider(
-                        Component.translatable("config.scme.borders.chunk_dissolve_ticks"),
-                        currentDissolveTicks, 4, 30)
-                .setDefaultValue(12)
-                .setTextGetter(v -> Component.literal(v + " Ticks"))
-                .setTooltip(Component.translatable("config.scme.borders.chunk_dissolve_ticks.tooltip"))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.CHUNK_DISSOLVE_DURATION_TICKS.set(Math.clamp(val, 4, 40));
-                    }
-                }))
+                })
                 .build());
 
         generalTab.addEntry(borderSub.build());
@@ -673,11 +730,16 @@ public final class ClothConfigIntegration {
         boolean detectEndIsland = !ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.DETECT_MAIN_END_ISLAND.get();
         endIslandSub.add(eb.startBooleanToggle(Component.literal("Enable Main End Island Lock"), detectEndIsland)
                 .setDefaultValue(true)
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.DETECT_MAIN_END_ISLAND.set(val);
+                .setSaveConsumer(val -> {
+                    if (val != detectEndIsland) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.DETECT_MAIN_END_ISLAND.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         int endChunkRadius = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -686,11 +748,17 @@ public final class ClothConfigIntegration {
                 .setDefaultValue(10)
                 .setTextGetter(v -> Component.literal(v + " Chunks (" + (v * BLOCKS_PER_CHUNK) + "m radius)"))
                 .setTooltip(Component.literal("Chunk radius loaded around (0, 0) for the Main End Island (Default: 10 chunks = 21x21 chunks)."))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.MAIN_END_ISLAND_CHUNK_RADIUS.set(Math.clamp(val, 3, 24));
+                .setSaveConsumer(val -> {
+                    int clamped = Math.clamp(val, 3, 24);
+                    if (clamped != endChunkRadius) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.MAIN_END_ISLAND_CHUNK_RADIUS.set(clamped);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         int endEnterChunks = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -723,6 +791,7 @@ public final class ClothConfigIntegration {
                             int exitB = enterB + savedEndLeaveChunks[0] * BLOCKS_PER_CHUNK;
                             ScmeConfig.MAIN_END_ISLAND_ENTER_RADIUS.set(Math.clamp(enterB, 16, 512));
                             ScmeConfig.MAIN_END_ISLAND_EXIT_RADIUS.set(Math.clamp(exitB, 32, 600));
+                            ConfigPersistenceManager.markTomlDirty();
                         }
                     });
                 })
@@ -830,13 +899,6 @@ public final class ClothConfigIntegration {
 
         ConfigCategory advancedTab = builder.getOrCreateCategory(Component.translatable("config.scme.tab.advanced"));
 
-        // Vanilla Structures (Desert Temple)
-        SubCategoryBuilder vanillaStructuresGroup = eb.startSubCategory(Component.literal("Vanilla Structures (Desert Temple)"))
-                .setExpanded(false)
-                .setTooltip(Component.literal("Calibrated footprints and chunk radii for Vanilla structures including Desert Temple."));
-        addStructureToGroup(vanillaStructuresGroup, eb, structureTunings, "minecraft:desert_pyramid", "Desert Temple", ArenaShape.SQUARE);
-        advancedTab.addEntry(vanillaStructuresGroup.build());
-
         // L_Ender's Cataclysm
         SubCategoryBuilder cataclysmGroup = eb.startSubCategory(Component.literal("L_Ender's Cataclysm (10 Boss Structures)"))
                 .setExpanded(false)
@@ -871,11 +933,16 @@ public final class ClothConfigIntegration {
         boolean detectChaos = !ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.DETECT_DRACONIC_CHAOS_ISLANDS.get();
         draconicGroup.add(eb.startBooleanToggle(Component.literal("Enable Chaos Island Auto-Detection"), detectChaos)
                 .setDefaultValue(true)
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.DETECT_DRACONIC_CHAOS_ISLANDS.set(val);
+                .setSaveConsumer(val -> {
+                    if (val != detectChaos) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.DETECT_DRACONIC_CHAOS_ISLANDS.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         int chaosSeparation = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -885,11 +952,17 @@ public final class ClothConfigIntegration {
                 .setMin(1000)
                 .setMax(1000000)
                 .setTooltip(Component.literal("Coordinate grid interval in blocks between Chaos Islands in The End (Default: 10000)."))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.CHAOS_ISLAND_SEPARATION.set(Math.clamp(val, 1000, 1000000));
+                .setSaveConsumer(val -> {
+                    int clamped = Math.clamp(val, 1000, 1000000);
+                    if (clamped != chaosSeparation) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.CHAOS_ISLAND_SEPARATION.set(clamped);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         int chaosChunkRadius = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -897,11 +970,17 @@ public final class ClothConfigIntegration {
         draconicGroup.add(eb.startIntSlider(Component.literal("Chaos Island Loaded Radius (Chunks)"), chaosChunkRadius, 4, 28)
                 .setDefaultValue(14)
                 .setTextGetter(v -> Component.literal(v + " Chunks (" + (v * BLOCKS_PER_CHUNK) + "m radius)"))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.CHAOS_ISLAND_CHUNK_RADIUS.set(Math.clamp(val, 4, 28));
+                .setSaveConsumer(val -> {
+                    int clamped = Math.clamp(val, 4, 28);
+                    if (clamped != chaosChunkRadius) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.CHAOS_ISLAND_CHUNK_RADIUS.set(clamped);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         int chaosEnterChunks = ScmeConfig.COMMON_SPEC.isLoaded()
@@ -932,6 +1011,7 @@ public final class ClothConfigIntegration {
                             int exitB = enterB + savedChaosLeaveChunks[0] * BLOCKS_PER_CHUNK;
                             ScmeConfig.CHAOS_ISLAND_ENTER_RADIUS.set(Math.clamp(enterB, 64, 512));
                             ScmeConfig.CHAOS_ISLAND_EXIT_RADIUS.set(Math.clamp(exitB, 80, 600));
+                            ConfigPersistenceManager.markTomlDirty();
                         }
                     });
                 })
@@ -1093,8 +1173,8 @@ public final class ClothConfigIntegration {
         final int[] quickAddEnter = { 2 };
         final int[] quickAddExit = { 10 };
         final int[] quickAddVEnter = { 0 };
-        final int[] quickAddVExit = { 8 };
-        final int[] quickAddSky = { 10 };
+        final int[] quickAddVExit = { 16 };
+        final int[] quickAddSky = { 20 };
         final ArenaBorderStyle[] quickAddBorderStyle = { ArenaBorderStyle.DEFAULT };
         final int[] quickAddBorderColor = { 0 };
         final int[] quickAddBorderAlpha = { 80 };
@@ -1248,6 +1328,7 @@ public final class ClothConfigIntegration {
                 }
             }
         }
+        final List<String> initialCustomStructures = List.copyOf(currentCustomStructures);
         @SuppressWarnings("unchecked")
         final List<String>[] userCustomStructuresHolder = new List[]{ currentCustomStructures };
 
@@ -1283,8 +1364,14 @@ public final class ClothConfigIntegration {
                     ? new ArrayList<>(userCustomStructuresHolder[0])
                     : new ArrayList<>();
             String id = quickAddId[0];
-            if (id != null && !id.isBlank()) {
-                String name = !quickAddName[0].isBlank() ? quickAddName[0] : StructureArenaProfiles.formatFriendlyName(id);
+            boolean hasQuickAdd = id != null && !id.isBlank();
+            if (!hasQuickAdd && list.equals(initialCustomStructures)) {
+                return;
+            }
+            if (hasQuickAdd) {
+                String name = (quickAddName[0] != null && !quickAddName[0].isBlank())
+                        ? quickAddName[0]
+                        : StructureArenaProfiles.formatFriendlyName(id);
                 ArenaShape shape = quickAddShape[0];
                 int r = quickAddRadius[0];
                 int hEnter = quickAddEnter[0];
@@ -1305,6 +1392,9 @@ public final class ClothConfigIntegration {
                 );
 
                 list.removeIf(entry -> {
+                    if (entry == null) {
+                        return true;
+                    }
                     String clean = entry.trim();
                     String entryId = clean.contains("|") ? clean.substring(0, clean.indexOf('|')).trim()
                             : (clean.contains(";") ? clean.substring(0, clean.indexOf(';')).trim() : clean);
@@ -1318,6 +1408,7 @@ public final class ClothConfigIntegration {
         List<String> currentCustomArenas = ScmeConfig.COMMON_SPEC.isLoaded()
                 ? new ArrayList<>(ScmeConfig.CUSTOM_ARENAS.get())
                 : new ArrayList<>();
+        final List<String> initialCustomArenas = List.copyOf(currentCustomArenas);
         customTab.addEntry(eb.startStrList(
                         Component.translatable("config.scme.custom.arenas_list"),
                         currentCustomArenas)
@@ -1342,7 +1433,11 @@ public final class ClothConfigIntegration {
                         Component.translatable("config.scme.custom.arenas_list.tooltip.1"),
                         Component.translatable("config.scme.custom.arenas_list.tooltip.2")
                 )
-                .setSaveConsumer(list -> pendingSaveActions.add(() -> ConfigPersistenceManager.saveCustomArenaStrings(list)))
+                .setSaveConsumer(list -> {
+                    if (list != null && !list.equals(initialCustomArenas)) {
+                        pendingSaveActions.add(() -> ConfigPersistenceManager.saveCustomArenaStrings(list));
+                    }
+                })
                 .build());
 
         ConfigCategory debugTab = builder.getOrCreateCategory(Component.translatable("config.scme.tab.debug"));
@@ -1354,12 +1449,17 @@ public final class ClothConfigIntegration {
                         currentShowHud)
                 .setDefaultValue(true)
                 .setTooltip(Component.translatable("config.scme.debug.show_hud.tooltip"))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    ClientArenaState.setHudVisible(val);
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.SHOW_HUD_INDICATOR.set(val);
+                .setSaveConsumer(val -> {
+                    if (val != currentShowHud) {
+                        pendingSaveActions.add(() -> {
+                            ClientArenaState.setHudVisible(val);
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.SHOW_HUD_INDICATOR.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         boolean currentEntityTracking = !ScmeConfig.COMMON_SPEC.isLoaded()
@@ -1369,11 +1469,16 @@ public final class ClothConfigIntegration {
                         currentEntityTracking)
                 .setDefaultValue(true)
                 .setTooltip(Component.translatable("config.scme.debug.entity_tracking.tooltip"))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.set(val);
+                .setSaveConsumer(val -> {
+                    if (val != currentEntityTracking) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         boolean currentChatNotify = !ScmeConfig.COMMON_SPEC.isLoaded()
@@ -1383,11 +1488,16 @@ public final class ClothConfigIntegration {
                         currentChatNotify)
                 .setDefaultValue(true)
                 .setTooltip(Component.translatable("config.scme.debug.chat_notifications.tooltip"))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.SEND_CHAT_NOTIFICATIONS.set(val);
+                .setSaveConsumer(val -> {
+                    if (val != currentChatNotify) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.SEND_CHAT_NOTIFICATIONS.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         boolean currentTelemetry = ClientArenaState.isDebugOverlayVisible();
@@ -1415,34 +1525,37 @@ public final class ClothConfigIntegration {
                         currentCommands)
                 .setDefaultValue(false)
                 .setTooltip(Component.translatable("config.scme.debug.enable_commands.tooltip"))
-                .setSaveConsumer(val -> pendingSaveActions.add(() -> {
-                    if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                        ScmeConfig.ENABLE_COMMANDS.set(val);
+                .setSaveConsumer(val -> {
+                    if (val != currentCommands) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.ENABLE_COMMANDS.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
                     }
-                }))
+                })
                 .build());
 
         builder.setSavingRunnable(() -> {
-            // 1. Run pendingSaveActions first (including custom_structures list)
-            for (Runnable action : pendingSaveActions) {
-                try {
-                    action.run();
-                } catch (Exception ignored) {
+            ConfigPersistenceManager.runBatched(() -> {
+                // 1. Run pendingSaveActions first (including custom_structures list)
+                for (Runnable action : pendingSaveActions) {
+                    try {
+                        action.run();
+                    } catch (Exception e) {
+                        Scme.LOGGER.warn("[SCME Config] Failed to apply pending config save action", e);
+                    }
                 }
-            }
-            // 2. Apply per-structure tuning sliders AFTER custom_structures so built-in structure changes are never overwritten
-            for (MutableStructureTuning tuning : structureTunings) {
-                try {
-                    tuning.applyIfModified();
-                } catch (Exception ignored) {
+                // 2. Apply per-structure tuning sliders AFTER custom_structures so built-in structure changes are never overwritten
+                for (MutableStructureTuning tuning : structureTunings) {
+                    try {
+                        tuning.applyIfModified();
+                    } catch (Exception e) {
+                        Scme.LOGGER.warn("[SCME Config] Failed to apply structure tuning for '{}'", tuning.structureId, e);
+                    }
                 }
-            }
-            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                try {
-                    ScmeConfig.COMMON_SPEC.save();
-                } catch (Exception ignored) {
-                }
-            }
+            });
             ArenaDetector.reloadConfigArenas();
             refreshInGamePlayers();
         });
@@ -1535,14 +1648,14 @@ public final class ClothConfigIntegration {
 
         sub.add(eb.startIntSlider(
                         Component.literal("Size X (Chunks)"),
-                        tuning.sizeXChunks, 0, 20)
+                        tuning.sizeXChunks, 0, 24)
                 .setDefaultValue(tuning.defaultSizeX)
                 .setTextGetter(v -> v == 0
                         ? Component.literal("Auto-Fit BoundingBox")
                         : Component.literal(v + " Chunks (" + (v * BLOCKS_PER_CHUNK) + "m radius)"))
-                .setTooltip(Component.literal("0 = Auto-fit from the structure's generated BoundingBox. 2..20 = Fixed chunk radius override."))
+                .setTooltip(Component.literal("0 = Auto-fit from the structure's generated BoundingBox. 2..24 = Fixed chunk radius override."))
                 .setSaveConsumer(val -> {
-                    int clamped = val == 1 ? 2 : Math.clamp(val, 0, 20);
+                    int clamped = val == 1 ? 2 : Math.clamp(val, 0, 24);
                     if (clamped != tuning.sizeXChunks) {
                         tuning.sizeXChunks = clamped;
                         tuning.dirty = true;
@@ -1552,14 +1665,14 @@ public final class ClothConfigIntegration {
 
         sub.add(eb.startIntSlider(
                         Component.literal("Size Z (Chunks - Rectangle Only)"),
-                        tuning.sizeZChunks, 0, 20)
+                        tuning.sizeZChunks, 0, 24)
                 .setDefaultValue(tuning.defaultSizeZ)
                 .setTextGetter(v -> v == 0
                         ? Component.literal("Auto-Fit / Same as Size X")
                         : Component.literal(v + " Chunks (" + (v * BLOCKS_PER_CHUNK) + "m radius)"))
                 .setTooltip(Component.literal("Independent Z chunk radius when Shape is Rectangle. Automatically forced equal to Size X for Square, Circle, and Diamond."))
                 .setSaveConsumer(val -> {
-                    int clamped = val == 1 ? 2 : Math.clamp(val, 0, 20);
+                    int clamped = val == 1 ? 2 : Math.clamp(val, 0, 24);
                     if (clamped != tuning.sizeZChunks) {
                         tuning.sizeZChunks = clamped;
                         tuning.dirty = true;
@@ -1642,6 +1755,9 @@ public final class ClothConfigIntegration {
                 .setDefaultValue(tuning.defaultBorderColor != 0 ? tuning.defaultBorderColor : 0xFFFFFF)
                 .setTooltip(Component.literal("In-world color tint for this structure's barrier or forcefield."))
                 .setSaveConsumer(val -> {
+                    if (val == null) {
+                        return;
+                    }
                     int rgb = val & 0xFFFFFF;
                     if (rgb != effectiveColor) {
                         tuning.borderColor = rgb;
@@ -1679,17 +1795,28 @@ public final class ClothConfigIntegration {
         group.add(eb.startBooleanToggle(Component.literal(label), currentlyEnabled)
                 .setDefaultValue(true)
                 .setTooltip(Component.literal("When enabled, " + entityId + " counts as an active Boss Entity for Boss-Only mode and arena detection."))
-                .setSaveConsumer(val -> pendingSaveActions.add(() ->
-                        ConfigPersistenceManager.saveTargetModeRule("entity:" + entityId,
-                                val ? ArenaActivationMode.Mode.ALWAYS_ON_ENTER : ArenaActivationMode.Mode.DISABLED)))
+                .setSaveConsumer(val -> {
+                    if (val != currentlyEnabled) {
+                        pendingSaveActions.add(() ->
+                                ConfigPersistenceManager.saveTargetModeRule("entity:" + entityId,
+                                        val ? ArenaActivationMode.Mode.ALWAYS_ON_ENTER : ArenaActivationMode.Mode.DISABLED));
+                    }
+                })
                 .build());
     }
 
-    private static final Set<String> CACHED_STRUCTURE_REGISTRY_IDS = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    private static final Set<String> CACHED_STRUCTURE_REGISTRY_IDS =
+            Collections.synchronizedSet(new TreeSet<>(String.CASE_INSENSITIVE_ORDER));
+
+    public static void clearCachedStructureSuggestions() {
+        CACHED_STRUCTURE_REGISTRY_IDS.clear();
+    }
 
     public static List<String> getAvailableStructureSuggestions() {
         Set<String> set = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        set.addAll(CACHED_STRUCTURE_REGISTRY_IDS);
+        synchronized (CACHED_STRUCTURE_REGISTRY_IDS) {
+            set.addAll(CACHED_STRUCTURE_REGISTRY_IDS);
+        }
         for (String id : StructureArenaProfiles.getAllProfiles().keySet()) {
             set.add(id);
         }

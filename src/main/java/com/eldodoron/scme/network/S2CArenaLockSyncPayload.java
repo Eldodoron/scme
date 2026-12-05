@@ -140,10 +140,15 @@ public record S2CArenaLockSyncPayload(
         if (!locked) {
             return null;
         }
+        ResourceLocation dimLoc = dimensionId != null ? ResourceLocation.tryParse(dimensionId) : null;
+        if (dimLoc == null) {
+            Scme.LOGGER.warn("[SCME] Invalid dimension ID '{}' in S2CArenaLockSyncPayload; defaulting to minecraft:overworld", dimensionId);
+            dimLoc = net.minecraft.world.level.Level.OVERWORLD.location();
+        }
         return new ArenaZone(
                 id,
                 displayName,
-                ResourceLocation.parse(dimensionId),
+                dimLoc,
                 centerChunkX,
                 centerChunkZ,
                 chunkRadius,

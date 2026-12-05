@@ -14,7 +14,8 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
@@ -22,6 +23,7 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
@@ -77,7 +79,23 @@ public final class ClientEvents {
     private ClientEvents() {
     }
 
-    public static void registerConfigScreen(net.neoforged.fml.ModContainer modContainer) {
+    /**
+     * Registers all client-only listeners, keybindings, shaders, and config screens.
+     * Kept in ClientEvents so {@link Scme} contains zero direct client-class references on dedicated servers.
+     */
+    public static void registerClientMod(IEventBus modEventBus, ModContainer modContainer) {
+        registerConfigScreen(modContainer);
+        modEventBus.addListener(ClientEvents::registerKeyMappings);
+        modEventBus.addListener(ClientEvents::registerGuiLayers);
+        modEventBus.addListener(com.eldodoron.Scme.client.border.ArenaBorderRenderTypes::onRegisterShaders);
+        NeoForge.EVENT_BUS.addListener(ClientEvents::onClientTick);
+        NeoForge.EVENT_BUS.addListener(ClientEvents::onDebugText);
+        NeoForge.EVENT_BUS.addListener(ClientEvents::onClientLogout);
+        NeoForge.EVENT_BUS.addListener(ArenaOutlineRenderer::onRenderLevelStage);
+        NeoForge.EVENT_BUS.addListener(com.eldodoron.Scme.client.border.ArenaBorderRenderer::onRenderLevelStage);
+    }
+
+    public static void registerConfigScreen(ModContainer modContainer) {
         modContainer.registerExtensionPoint(
                 net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
                 (container, parent) -> com.eldodoron.Scme.client.gui.ScmeConfigScreen.create(parent)
@@ -108,15 +126,10 @@ public final class ClientEvents {
 
     public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientArenaState.clear();
-        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.clear();
+        com.eldodoron.Scme.client.gui.ClothConfigIntegration.clearCachedStructureSuggestions();
+        cachedHudZone = null;
+        cachedHudText = null;
         ArenaDebugRecorder.recordReleaseReason("LOGOUT");
-    }
-
-    public static void onChunkLoad(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
-        if (event.getLevel() != null && event.getLevel().isClientSide() && ClientArenaState.isActive()) {
-            net.minecraft.world.level.ChunkPos pos = event.getChunk().getPos();
-            com.eldodoron.Scme.client.shader.BayerChunkDissolveController.onChunkLoaded(pos.x, pos.z);
-        }
     }
 
     private static int clientDesyncCheckTicks = 0;
@@ -124,7 +137,6 @@ public final class ClientEvents {
     public static void onClientTick(ClientTickEvent.Post event) {
         ArenaDebugRecorder.onClientTick();
         ClientArenaState.onClientTick();
-        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.onClientTick();
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
@@ -137,14 +149,15 @@ public final class ClientEvents {
             ArenaZone zone = ClientArenaState.getActiveZone();
             if (zone != null) {
                 if (mc.level != null && !mc.level.dimension().location().equals(zone.dimensionId())) {
-                    ClientArenaState.setActiveZone(null);
+                    ClientArenaState.clear();
                     ArenaDebugRecorder.recordReleaseReason("DIMENSION_DESYNC");
                 } else if (mc.getSingleplayerServer() != null) {
                     clientDesyncCheckTicks++;
                     if (clientDesyncCheckTicks >= 20) {
                         clientDesyncCheckTicks = 0;
-                        ServerPlayer sPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
-                        if (sPlayer != null && ArenaLockManager.getActiveLock(sPlayer.getUUID()) == null) {
+                        // Thread-safe check against ConcurrentHashMap (avoid reading non-concurrent PlayerList from client thread)
+                        if (mc.getSingleplayerServer().isRunning()
+                                && ArenaLockManager.getActiveLock(mc.player.getUUID()) == null) {
                             ClientArenaState.setActiveZone(null);
                             ArenaDebugRecorder.recordReleaseReason("DESYNC_RECONCILED");
                         }
@@ -170,6 +183,9 @@ public final class ClientEvents {
             }
         } else {
             clientDesyncCheckTicks = 0;
+            if (mc.level != null && ClientArenaState.isUnlockTransitionActive()) {
+                ClientArenaState.clearIfDimensionMismatch(mc.level.dimension().location());
+            }
         }
 
         while (TOGGLE_HUD_KEY.consumeClick()) {
@@ -182,8 +198,16 @@ public final class ClientEvents {
         }
 
         while (QUICK_LOCK_KEY.consumeClick()) {
-            int defaultRadius = mc.options != null ? Math.clamp(mc.options.getEffectiveRenderDistance(), 6, 16) : 12;
-            PacketDistributor.sendToServer(new C2SToggleQuickLockPayload(defaultRadius));
+            if (mc.getConnection() != null && mc.getConnection().hasChannel(C2SToggleQuickLockPayload.TYPE)) {
+                int defaultRadius = mc.options != null ? Math.clamp(mc.options.getEffectiveRenderDistance(), 6, 16) : 12;
+                PacketDistributor.sendToServer(new C2SToggleQuickLockPayload(defaultRadius));
+            } else {
+                mc.player.displayClientMessage(
+                        Component.literal("[SCME] Quick-Lock requires SCME installed on the server.")
+                                .withStyle(ChatFormatting.YELLOW),
+                        true
+                );
+            }
         }
 
         while (CAPTURE_SNAPSHOT_KEY.consumeClick()) {
@@ -211,6 +235,38 @@ public final class ClientEvents {
         }
     }
 
+    private static ArenaZone cachedHudZone = null;
+    private static String cachedHudText = null;
+
+    private static String getFormattedHudBadgeText(ArenaZone zone) {
+        if (zone == cachedHudZone && cachedHudText != null) {
+            return cachedHudText;
+        }
+        String rText = zone.shape() == com.eldodoron.Scme.core.ArenaShape.RECTANGLE
+                ? zone.chunkRadius() + "x" + zone.chunkRadiusZ()
+                : String.valueOf(zone.chunkRadius());
+        String yText = zone.hasBoundedVerticalRange()
+                ? String.format(java.util.Locale.ROOT, " | Y:[%d..%d] (Exit < %d or > %d)",
+                        zone.minBlockY(), zone.maxBlockY(),
+                        zone.minBlockY() - zone.verticalExitBufferBlocks(),
+                        zone.maxBlockY() + zone.verticalExitBufferBlocks())
+                : "";
+        String formatted = String.format(
+                java.util.Locale.ROOT,
+                "%s [%d, %d] (%s R=%s%s | %d chunks)",
+                zone.displayName(),
+                zone.centerChunkX(),
+                zone.centerChunkZ(),
+                zone.shape().displayName(),
+                rText,
+                yText,
+                zone.totalSquareChunks()
+        );
+        cachedHudZone = zone;
+        cachedHudText = formatted;
+        return formatted;
+    }
+
     private static void renderArenaHud(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.getDebugOverlay().showDebugScreen()) {
@@ -229,26 +285,7 @@ public final class ClientEvents {
                 && (!ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.SHOW_HUD_INDICATOR.get());
 
         if (showBadge) {
-            String rText = zone.shape() == com.eldodoron.Scme.core.ArenaShape.RECTANGLE
-                    ? zone.chunkRadius() + "x" + zone.chunkRadiusZ()
-                    : String.valueOf(zone.chunkRadius());
-            String yText = zone.hasBoundedVerticalRange()
-                    ? String.format(java.util.Locale.ROOT, " | Y:[%d..%d] (Exit < %d or > %d)",
-                            zone.minBlockY(), zone.maxBlockY(),
-                            zone.minBlockY() - zone.verticalExitBufferBlocks(),
-                            zone.maxBlockY() + zone.verticalExitBufferBlocks())
-                    : "";
-            String text = String.format(
-                    java.util.Locale.ROOT,
-                    "%s [%d, %d] (%s R=%s%s | %d chunks)",
-                    zone.displayName(),
-                    zone.centerChunkX(),
-                    zone.centerChunkZ(),
-                    zone.shape().displayName(),
-                    rText,
-                    yText,
-                    zone.totalSquareChunks()
-            );
+            String text = getFormattedHudBadgeText(zone);
 
             int textWidth = font.width(text);
             int boxWidth = textWidth + padding * 2;

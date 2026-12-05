@@ -3,6 +3,8 @@ package com.eldodoron.Scme.mixin.client;
 import com.eldodoron.Scme.client.ClientArenaState;
 import com.eldodoron.Scme.config.ScmeConfig;
 import com.eldodoron.Scme.core.ArenaZone;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -13,10 +15,10 @@ import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import javax.annotation.Nullable;
@@ -34,14 +36,12 @@ public abstract class LevelRendererMixin {
     @Final
     private Minecraft minecraft;
 
-    @Shadow
-    public abstract boolean isSectionCompiled(BlockPos pos);
+    @Unique
+    private boolean Scme$expandedViewScale = false;
 
     @Inject(method = "setLevel", at = @At("HEAD"))
     private void Scme$onSetLevel(@Nullable ClientLevel level, CallbackInfo ci) {
-        if (level == null) {
-            ClientArenaState.clear();
-        }
+        ClientArenaState.clearIfDimensionMismatch(level != null ? level.dimension().location() : null);
     }
 
     @Inject(method = "setupRender", at = @At("RETURN"))
@@ -54,10 +54,13 @@ public abstract class LevelRendererMixin {
                 Entity.setViewScale(
                         Mth.clamp((double) effectiveChunks / 8.0, 1.0, 2.5) * this.minecraft.options.entityDistanceScaling().get()
                 );
-            } else {
+                this.Scme$expandedViewScale = true;
+            } else if (this.Scme$expandedViewScale) {
+                // Restore vanilla view scale once on unlock; never overwrite third-party entity-distance mods outside arenas
                 Entity.setViewScale(
                         Mth.clamp((double) this.minecraft.options.getEffectiveRenderDistance() / 8.0, 1.0, 2.5) * this.minecraft.options.entityDistanceScaling().get()
                 );
+                this.Scme$expandedViewScale = false;
             }
         }
     }
@@ -67,7 +70,7 @@ public abstract class LevelRendererMixin {
      * (including the player's own 3rd-person F5 character and flying bosses) when standing
      * or flying in an uncompiled/void chunk at the edge of the arena.
      */
-    @Redirect(
+    @WrapOperation(
             method = "renderLevel",
             at = @At(
                     value = "INVOKE",
@@ -75,11 +78,11 @@ public abstract class LevelRendererMixin {
             ),
             require = 0
     )
-    private boolean Scme$keepEntitiesVisibleOutsideCompiledChunks(LevelRenderer instance, BlockPos pos) {
-        if (ClientArenaState.getActiveZone() != null) {
+    private boolean Scme$keepEntitiesVisibleOutsideCompiledChunks(LevelRenderer instance, BlockPos pos, Operation<Boolean> original) {
+        if (ClientArenaState.getActiveZone() != null || ClientArenaState.isUnlockTransitionActive()) {
             return true;
         }
-        return this.isSectionCompiled(pos);
+        return original.call(instance, pos);
     }
 
     /**
@@ -88,7 +91,7 @@ public abstract class LevelRendererMixin {
      * {@code renderLevel}, and also suppresses Nether dimension {@code isFoggy} while locked
      * to an arena so terrain fog uses our outer-rim envelope instead of collapsing to 96 blocks.
      */
-    @Redirect(
+    @WrapOperation(
             method = "renderLevel",
             at = @At(
                     value = "INVOKE",
@@ -96,11 +99,11 @@ public abstract class LevelRendererMixin {
             ),
             require = 0
     )
-    private boolean Scme$suppressBossCameraFogInArena(BossHealthOverlay bossOverlay) {
-        if (ClientArenaState.getActiveZone() != null && isFogEnvelopeEnabled()) {
+    private boolean Scme$suppressBossCameraFogInArena(BossHealthOverlay bossOverlay, Operation<Boolean> original) {
+        if ((ClientArenaState.getActiveZone() != null || ClientArenaState.isUnlockTransitionActive()) && isFogEnvelopeEnabled()) {
             return false;
         }
-        return bossOverlay.shouldCreateWorldFog();
+        return original.call(bossOverlay);
     }
 
     /**
@@ -114,12 +117,13 @@ public abstract class LevelRendererMixin {
             require = 0
     )
     private boolean Scme$keepSkyVisibleInArena(boolean isFoggy) {
-        if (ClientArenaState.getActiveZone() != null && isFogEnvelopeEnabled()) {
+        if ((ClientArenaState.getActiveZone() != null || ClientArenaState.isUnlockTransitionActive()) && isFogEnvelopeEnabled()) {
             return false;
         }
         return isFoggy;
     }
 
+    @Unique
     private static boolean isFogEnvelopeEnabled() {
         return !ScmeConfig.COMMON_SPEC.isLoaded()
                 || ScmeConfig.EXPAND_FOG_AND_DEPTH_ENVELOPE.get();

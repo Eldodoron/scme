@@ -1,6 +1,5 @@
 package com.eldodoron.Scme;
 
-import com.eldodoron.Scme.client.ClientEvents;
 import com.eldodoron.Scme.command.ArenaLockCommand;
 import com.eldodoron.Scme.config.ScmeConfig;
 import com.eldodoron.Scme.core.ArenaActivationMode;
@@ -9,7 +8,9 @@ import com.eldodoron.Scme.core.ArenaLockManager;
 import com.eldodoron.Scme.core.WaveLoadingController;
 import com.eldodoron.Scme.network.ModNetwork;
 import com.mojang.logging.LogUtils;
+import net.minecraft.server.MinecraftServer;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
@@ -18,10 +19,10 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.slf4j.Logger;
 
 /**
@@ -41,27 +42,21 @@ public class Scme {
         modEventBus.addListener(this::onConfigReload);
 
         if (FMLEnvironment.dist == Dist.CLIENT) {
-            ClientEvents.registerConfigScreen(modContainer);
-            modEventBus.addListener(ClientEvents::registerKeyMappings);
-            modEventBus.addListener(ClientEvents::registerGuiLayers);
-            modEventBus.addListener(com.eldodoron.Scme.client.border.ArenaBorderRenderTypes::onRegisterShaders);
-            NeoForge.EVENT_BUS.addListener(ClientEvents::onClientTick);
-            NeoForge.EVENT_BUS.addListener(ClientEvents::onDebugText);
-            NeoForge.EVENT_BUS.addListener(ClientEvents::onClientLogout);
-            NeoForge.EVENT_BUS.addListener(ClientEvents::onChunkLoad);
-            NeoForge.EVENT_BUS.addListener(com.eldodoron.Scme.client.ArenaOutlineRenderer::onRenderLevelStage);
-            NeoForge.EVENT_BUS.addListener(com.eldodoron.Scme.client.border.ArenaBorderRenderer::onRenderLevelStage);
+            com.eldodoron.Scme.client.ClientEvents.registerClientMod(modEventBus, modContainer);
         }
 
         LOGGER.info("[SCME] Initialized Spatial Chunk Management Engine (SCME).");
     }
 
     private void onConfigReload(ModConfigEvent event) {
+        if (event instanceof ModConfigEvent.Unloading) {
+            return;
+        }
         if (event.getConfig().getSpec() == ScmeConfig.COMMON_SPEC) {
             ArenaDetector.reloadConfigArenas();
-            net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
             if (server != null) {
-                ArenaLockCommand.refreshCommandTreeForAll(server);
+                server.execute(() -> ArenaLockCommand.refreshCommandTreeForAll(server));
             }
         }
     }
@@ -91,9 +86,11 @@ public class Scme {
             ArenaDetector.clearPlayerBossState(uuid);
         }
 
-        @SubscribeEvent
+        @SubscribeEvent(priority = EventPriority.LOWEST)
         public static void onLivingDeath(LivingDeathEvent event) {
-            ArenaDetector.onEntityDeath(event.getEntity());
+            if (!event.isCanceled()) {
+                ArenaDetector.onEntityDeath(event.getEntity());
+            }
         }
     }
 }

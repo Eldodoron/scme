@@ -26,8 +26,6 @@ public class ScmeConfig {
     public static final ModConfigSpec.ConfigValue<String> GLOBAL_BORDER_COLOR;
     public static final ModConfigSpec.DoubleValue BORDER_WARNING_DISTANCE_SCALE;
     public static final ModConfigSpec.IntValue BORDER_MIN_WARNING_DISTANCE;
-    public static final ModConfigSpec.BooleanValue ENABLE_CHUNK_DISSOLVE;
-    public static final ModConfigSpec.IntValue CHUNK_DISSOLVE_DURATION_TICKS;
 
     // Built-in detectors
     public static final ModConfigSpec.BooleanValue DETECT_MAIN_END_ISLAND;
@@ -116,7 +114,7 @@ public class ScmeConfig {
 
         GLOBAL_BORDER_STYLE = builder
                 .comment("Global visual style for arena borders and forcefields:",
-                        "  - 'world_border': Authentic Minecraft blue animated World Border forcefield (default).",
+                        "  - 'world_border': Authentic Minecraft blue animated World Border forcefield.",
                         "  - 'hex_shield'  : Honeycomb translucent forcefield grid.",
                         "  - 'plain_colored_barrier': Clean solid translucent colored forcefield wall.",
                         "  - 'pillars'     : Vertical light ribbons / pillars.",
@@ -142,14 +140,6 @@ public class ScmeConfig {
                 .comment("Minimum warning distance in blocks before the edge (default: 8 blocks).",
                         "Guarantees that even small arenas have a safe warning distance.")
                 .defineInRange("border_min_warning_distance", 8, 4, 64);
-
-        ENABLE_CHUNK_DISSOLVE = builder
-                .comment("Enable 4x4 Bayer matrix alpha-dither chunk dissolve for newly loaded arena chunks to eliminate visual pop-in without alpha sorting.")
-                .define("enable_chunk_dissolve", true);
-
-        CHUNK_DISSOLVE_DURATION_TICKS = builder
-                .comment("Duration in client ticks for newly streamed arena chunks to dissolve in via 4x4 Bayer dithering (default: 12 ticks).")
-                .defineInRange("chunk_dissolve_duration_ticks", 12, 4, 40);
 
         builder.pop();
 

@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(value = OcclusionCuller.class, remap = false)
 public class SodiumOcclusionCullerMixin {
 
-    @Inject(method = "isWithinRenderDistance", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "isWithinRenderDistance", at = @At("HEAD"), cancellable = true, require = 0)
     private static void Scme$checkArenaBoundsInSodium(
             CameraTransform camera,
             RenderSection section,

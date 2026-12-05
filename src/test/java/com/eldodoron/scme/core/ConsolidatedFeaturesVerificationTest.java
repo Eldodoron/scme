@@ -1,7 +1,5 @@
 package com.eldodoron.Scme.core;
 
-import com.eldodoron.Scme.client.border.ArenaBorderRenderTypes;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -391,62 +389,5 @@ public class ConsolidatedFeaturesVerificationTest {
         com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(null, 64.0);
         assertEquals(0, com.eldodoron.Scme.client.shader.ScmeShaderIntegration.getIsInArena());
         assertEquals(0.0f, com.eldodoron.Scme.client.shader.ScmeShaderIntegration.getArenaRadiusX(), 0.001f);
-
-        // 3. Verify 4x4 Bayer Matrix bijection, periodicity, and chunk dissolve progression
-        java.util.Set<Integer> seenIndices = new java.util.HashSet<>();
-        for (int y = 0; y < 4; y++) {
-            for (int x = 0; x < 4; x++) {
-                int idx = com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getBayerIndex(x, y);
-                assertTrue(idx >= 0 && idx < 16, "Bayer index must be in [0, 15]");
-                seenIndices.add(idx);
-                assertEquals(idx, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getBayerIndex(x + 4, y + 4));
-                assertEquals(idx, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getBayerIndex(x - 4, y - 4));
-            }
-        }
-        assertEquals(16, seenIndices.size(), "4x4 Bayer matrix must contain all 16 unique values 0..15");
-
-        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.clear();
-        assertEquals(1.0f, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getChunkDissolveProgress(5, 5, 0.0f));
-
-        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.onChunkLoaded(5, 5);
-        assertEquals(0.0f, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getChunkDissolveProgress(5, 5, 0.0f), 0.001f);
-
-        // At 0.0 progress, 0 of 16 pixels in the 4x4 block are kept
-        int keptAtZero = 0;
-        for (int y = 0; y < 4; y++) {
-            for (int x = 0; x < 4; x++) {
-                if (com.eldodoron.Scme.client.shader.BayerChunkDissolveController.shouldKeepPixel(5, 5, x, y, 0.0f)) {
-                    keptAtZero++;
-                }
-            }
-        }
-        assertEquals(0, keptAtZero, "At 0% dissolve progress, all 16 Bayer pixels must be discarded");
-
-        // Advance half duration (6 of 12 ticks) -> exactly 8 of 16 pixels kept
-        for (int i = 0; i < 6; i++) {
-            com.eldodoron.Scme.client.shader.BayerChunkDissolveController.onClientTick();
-        }
-        assertEquals(0.5f, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getChunkDissolveProgress(5, 5, 0.0f), 0.001f);
-        int keptAtHalf = 0;
-        for (int y = 0; y < 4; y++) {
-            for (int x = 0; x < 4; x++) {
-                if (com.eldodoron.Scme.client.shader.BayerChunkDissolveController.shouldKeepPixel(5, 5, x, y, 0.0f)) {
-                    keptAtHalf++;
-                }
-            }
-        }
-        assertEquals(8, keptAtHalf, "At 50% dissolve progress, exactly 8 of 16 Bayer pixels must be kept");
-
-        // Advance remaining 6 ticks -> chunk settles at 1.0f and does not re-dissolve on reload
-        for (int i = 0; i < 6; i++) {
-            com.eldodoron.Scme.client.shader.BayerChunkDissolveController.onClientTick();
-        }
-        assertEquals(1.0f, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getChunkDissolveProgress(5, 5, 0.0f), 0.001f);
-        assertEquals(0, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getActiveFadingChunkCount());
-
-        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.onChunkLoaded(5, 5);
-        assertEquals(1.0f, com.eldodoron.Scme.client.shader.BayerChunkDissolveController.getChunkDissolveProgress(5, 5, 0.0f),
-                "Settled arena chunk must not re-dissolve on subsequent packet updates");
-        com.eldodoron.Scme.client.shader.BayerChunkDissolveController.clear();
     }
 }

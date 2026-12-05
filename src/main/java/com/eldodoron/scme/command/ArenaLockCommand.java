@@ -16,7 +16,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.loading.FMLEnvironment;
 
-import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Map;
 
@@ -36,8 +35,21 @@ public final class ArenaLockCommand {
         return com.eldodoron.Scme.config.ScmeConfig.ENABLE_COMMANDS.get();
     }
 
+    public static boolean hasOperatorOrOwnerPermission(CommandSourceStack src) {
+        if (src == null) {
+            return false;
+        }
+        if (src.hasPermission(2)) {
+            return true;
+        }
+        ServerPlayer player = src.getPlayer();
+        return player != null
+                && src.getServer() != null
+                && src.getServer().isSingleplayerOwner(player.getGameProfile());
+    }
+
     public static void refreshCommandTreeForAll(net.minecraft.server.MinecraftServer server) {
-        if (server != null) {
+        if (server != null && server.getPlayerList() != null && server.getCommands() != null) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 server.getCommands().sendCommands(player);
             }
@@ -51,7 +63,7 @@ public final class ArenaLockCommand {
                 .then(Commands.literal("status")
                         .executes(ArenaLockCommand::showStatus))
                 .then(Commands.literal("mode")
-                        .requires(src -> src.hasPermission(2) || src.getServer().isSingleplayer())
+                        .requires(ArenaLockCommand::hasOperatorOrOwnerPermission)
                         .executes(ArenaLockCommand::showModes)
                         .then(Commands.literal("boss_only")
                                 .executes(ctx -> setGlobalMode(ctx, ArenaActivationMode.Mode.BOSS_ONLY)))
@@ -82,7 +94,7 @@ public final class ArenaLockCommand {
                 .then(Commands.literal("dump")
                         .executes(ArenaLockCommand::captureDebugDump))
                 .then(Commands.literal("here")
-                        .requires(src -> src.hasPermission(2) || src.getServer().isSingleplayer())
+                        .requires(ArenaLockCommand::hasOperatorOrOwnerPermission)
                         .executes(ctx -> lockHere(ctx, 10, 10, com.eldodoron.Scme.core.ArenaShape.CIRCLE))
                         .then(Commands.argument("radius", IntegerArgumentType.integer(2, 28))
                                 .executes(ctx -> {
@@ -99,7 +111,7 @@ public final class ArenaLockCommand {
                                             return lockHere(ctx, r, r, shape);
                                         }))))
                 .then(Commands.literal("shape")
-                        .requires(src -> src.hasPermission(2) || src.getServer().isSingleplayer())
+                        .requires(ArenaLockCommand::hasOperatorOrOwnerPermission)
                         .then(Commands.argument("shape", StringArgumentType.word())
                                 .executes(ctx -> changeCurrentShape(
                                         ctx,
@@ -122,12 +134,12 @@ public final class ArenaLockCommand {
                                                         IntegerArgumentType.getInteger(ctx, "radiusZ")
                                                 ))))))
                 .then(Commands.literal("unlock")
-                        .requires(src -> src.hasPermission(2) || src.getServer().isSingleplayer())
+                        .requires(ArenaLockCommand::hasOperatorOrOwnerPermission)
                         .executes(ArenaLockCommand::unlockHere))
                 .then(Commands.literal("list")
                         .executes(ArenaLockCommand::listArenas))
                 .then(Commands.literal("register")
-                        .requires(src -> src.hasPermission(2) || src.getServer().isSingleplayer())
+                        .requires(ArenaLockCommand::hasOperatorOrOwnerPermission)
                         .then(Commands.argument("id", StringArgumentType.word())
                                 .then(Commands.argument("radius", IntegerArgumentType.integer(3, 28))
                                         .executes(ctx -> registerCustomArenaHere(
@@ -136,18 +148,18 @@ public final class ArenaLockCommand {
                                                 IntegerArgumentType.getInteger(ctx, "radius")
                                         )))))
                 .then(Commands.literal("remove")
-                        .requires(src -> src.hasPermission(2) || src.getServer().isSingleplayer())
+                        .requires(ArenaLockCommand::hasOperatorOrOwnerPermission)
                         .then(Commands.argument("id", StringArgumentType.word())
                                 .executes(ctx -> removeCustomArena(ctx, StringArgumentType.getString(ctx, "id")))))
                 .then(Commands.literal("reload")
-                        .requires(src -> src.hasPermission(2) || src.getServer().isSingleplayer())
+                        .requires(ArenaLockCommand::hasOperatorOrOwnerPermission)
                         .executes(ArenaLockCommand::reloadConfig))
                 .then(Commands.literal("structure")
                         .executes(ArenaLockCommand::listStructures)
                         .then(Commands.literal("list")
                                 .executes(ArenaLockCommand::listStructures))
                         .then(Commands.literal("add")
-                                .requires(src -> src.hasPermission(2) || src.getServer().isSingleplayer())
+                                .requires(ArenaLockCommand::hasOperatorOrOwnerPermission)
                                 .then(Commands.argument("structure_id", StringArgumentType.string())
                                         .executes(ctx -> addCustomStructure(ctx, StringArgumentType.getString(ctx, "structure_id"), "square", 0, 0))
                                         .then(Commands.argument("shape", StringArgumentType.word())
@@ -175,7 +187,7 @@ public final class ArenaLockCommand {
                                                                         IntegerArgumentType.getInteger(ctx, "radiusZ")
                                                                 )))))))
                         .then(Commands.literal("remove")
-                                .requires(src -> src.hasPermission(2) || src.getServer().isSingleplayer())
+                                .requires(ArenaLockCommand::hasOperatorOrOwnerPermission)
                                 .then(Commands.argument("structure_id", StringArgumentType.string())
                                         .executes(ctx -> removeCustomStructure(ctx, StringArgumentType.getString(ctx, "structure_id"))))));
 
@@ -301,7 +313,7 @@ public final class ArenaLockCommand {
     }
 
     private static void refreshAllPlayers(CommandSourceStack source) {
-        if (source.getServer() != null) {
+        if (source.getServer() != null && source.getServer().getPlayerList() != null) {
             for (ServerPlayer p : source.getServer().getPlayerList().getPlayers()) {
                 p.serverLevel().getChunkSource().chunkMap.move(p);
             }
@@ -474,7 +486,7 @@ public final class ArenaLockCommand {
         }
 
         if (current != null) {
-            ArenaZone updated = current.withShape(shape, rx, rz);
+            ArenaZone updated = current.withShape(shape, rx, rz).withManualLock(true);
             ArenaLockManager.setManualOverride(player, updated);
             ctx.getSource().sendSuccess(() -> Component.literal(String.format(
                     "[SCME] Updated active arena '%s' to Shape: %s (Radius: %dx%d | %d chunks).",

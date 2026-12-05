@@ -7,7 +7,6 @@
   "mixins": [
     "server.ChunkMapMixin",
     "server.ChunkTrackingViewMixin",
-    "server.DistanceManagerAccessor",
     "server.DistanceManagerMixin",
     "server.PlayerChunkSenderMixin",
     "server.TrackedEntityMixin"

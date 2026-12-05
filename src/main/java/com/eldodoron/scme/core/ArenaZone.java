@@ -4,7 +4,6 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
@@ -92,15 +91,45 @@ public record ArenaZone(
     }
 
     /**
+     * Returns a copy of this ArenaZone with its {@link #manualLock()} flag updated.
+     */
+    public ArenaZone withManualLock(boolean manual) {
+        if (this.manualLock == manual) {
+            return this;
+        }
+        return new ArenaZone(
+                id,
+                displayName,
+                dimensionId,
+                centerChunkX,
+                centerChunkZ,
+                chunkRadius,
+                chunkRadiusZ,
+                shape,
+                enterRadiusBlocks,
+                enterRadiusBlocksZ,
+                exitRadiusBlocks,
+                exitRadiusBlocksZ,
+                minBlockY,
+                maxBlockY,
+                verticalExitBufferBlocks,
+                manual
+        );
+    }
+
+    /**
      * Returns a copy of this ArenaZone with a new {@link ArenaShape} and optional X/Z radii.
      */
     public ArenaZone withShape(ArenaShape newShape, int newRadiusX, int newRadiusZ) {
+        ArenaShape effectiveShape = newShape != null ? newShape : ArenaShape.CIRCLE;
         int rx = Math.clamp(newRadiusX, 2, 32);
-        int rz = newShape == ArenaShape.RECTANGLE ? Math.clamp(newRadiusZ, 2, 32) : rx;
+        int rz = effectiveShape == ArenaShape.RECTANGLE ? Math.clamp(newRadiusZ, 2, 32) : rx;
         int enterX = rx * 16;
         int enterZ = rz * 16;
-        int exitX = enterX + 12;
-        int exitZ = enterZ + 12;
+        int hBufferX = Math.max(8, exitRadiusBlocks - enterRadiusBlocks);
+        int hBufferZ = Math.max(8, exitRadiusBlocksZ - enterRadiusBlocksZ);
+        int exitX = enterX + hBufferX;
+        int exitZ = effectiveShape == ArenaShape.RECTANGLE ? enterZ + hBufferZ : exitX;
         return new ArenaZone(
                 id,
                 displayName,
@@ -109,7 +138,7 @@ public record ArenaZone(
                 centerChunkZ,
                 rx,
                 rz,
-                newShape,
+                effectiveShape,
                 enterX,
                 enterZ,
                 exitX,
@@ -147,7 +176,16 @@ public record ArenaZone(
      * Checks if a chunk (chunkX, chunkZ) is within the active renderable & tracked shape envelope.
      */
     public boolean containsRenderableChunk(int chunkX, int chunkZ) {
-        return createTrackingView().contains(chunkX, chunkZ, true);
+        return ArenaChunkTrackingView.contains(
+                centerChunkX,
+                centerChunkZ,
+                chunkTrackingRadiusX(),
+                chunkTrackingRadiusZ(),
+                shape,
+                chunkX,
+                chunkZ,
+                true
+        );
     }
 
     public double distanceToCenterBlocks(double x, double z) {
@@ -251,7 +289,16 @@ public record ArenaZone(
     }
 
     public boolean containsChunkCylindrical(int chunkX, int chunkZ) {
-        return createTrackingView().contains(chunkX, chunkZ, false);
+        return ArenaChunkTrackingView.contains(
+                centerChunkX,
+                centerChunkZ,
+                chunkTrackingRadiusX(),
+                chunkTrackingRadiusZ(),
+                shape,
+                chunkX,
+                chunkZ,
+                false
+        );
     }
 
     public boolean containsPosition(double x, double z) {

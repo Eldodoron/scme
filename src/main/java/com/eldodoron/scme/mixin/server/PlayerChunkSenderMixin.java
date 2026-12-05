@@ -5,25 +5,24 @@ import com.eldodoron.Scme.core.ArenaZone;
 import com.eldodoron.Scme.core.WaveLoadingController;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.PlayerChunkSender;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
-import it.unimi.dsi.fastutil.longs.LongIterator;
-import it.unimi.dsi.fastutil.longs.LongSet;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Ensures that when an Arena Lock is active, {@link PlayerChunkSender} prioritizes
@@ -50,19 +49,25 @@ public class PlayerChunkSenderMixin {
     ) {
         int maxPerTick = WaveLoadingController.MAX_SINGLEPLAYER_CHUNKS_PER_TICK;
         if (this.memoryConnection && this.pendingChunks.size() > maxPerTick) {
-            List<LevelChunk> list = this.pendingChunks
-                    .longStream()
-                    .mapToObj(chunkMap::getChunkToSend)
-                    .filter(Objects::nonNull)
-                    .sorted(Comparator.comparingInt(c -> chunkPos.distanceSquared(c.getPos())))
-                    .limit(maxPerTick)
-                    .toList();
-
-            for (LevelChunk levelchunk : list) {
-                this.pendingChunks.remove(levelchunk.getPos().toLong());
+            List<LevelChunk> ready = new ArrayList<>(Math.min(this.pendingChunks.size(), 64));
+            LongIterator it = this.pendingChunks.iterator();
+            while (it.hasNext()) {
+                LevelChunk chunk = chunkMap.getChunkToSend(it.nextLong());
+                if (chunk != null) {
+                    ready.add(chunk);
+                }
             }
-
-            cir.setReturnValue(list);
+            if (ready.isEmpty()) {
+                cir.setReturnValue(Collections.emptyList());
+                return;
+            }
+            ready.sort(Comparator.comparingInt(c -> chunkPos.distanceSquared(c.getPos())));
+            int sendCount = Math.min(ready.size(), maxPerTick);
+            List<LevelChunk> toSend = ready.size() > sendCount ? new ArrayList<>(ready.subList(0, sendCount)) : ready;
+            for (int i = 0; i < sendCount; i++) {
+                this.pendingChunks.remove(toSend.get(i).getPos().toLong());
+            }
+            cir.setReturnValue(toSend);
         }
     }
 

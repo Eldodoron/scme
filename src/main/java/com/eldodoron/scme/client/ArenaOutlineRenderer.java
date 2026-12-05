@@ -46,6 +46,10 @@ public final class ArenaOutlineRenderer {
         }
 
         ArenaZone zone = ClientArenaState.getActiveZone();
+        if (zone == null) {
+            return;
+        }
+
         PoseStack poseStack = event.getPoseStack();
         Vec3 camPos = event.getCamera().getPosition();
         MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
@@ -54,9 +58,7 @@ public final class ArenaOutlineRenderer {
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
 
-        if (zone != null) {
-            renderActiveZoneOutlines(poseStack, consumer, zone, mc);
-        }
+        renderActiveZoneOutlines(poseStack, consumer, zone, mc);
 
         poseStack.popPose();
         float prevFogStart = RenderSystem.getShaderFogStart();
@@ -243,10 +245,10 @@ public final class ArenaOutlineRenderer {
 
         // 3. Horizontal crosshair reticles at floor (minY) and ceiling (maxY) with radius 4 blocks
         float arm = 4.0F;
-        for (float y : new float[]{fMinY, fMaxY}) {
-            drawLine(consumer, entry, fcx - arm, y, fcz, fcx + arm, y, fcz, r, g, b, a);
-            drawLine(consumer, entry, fcx, y, fcz - arm, fcx, y, fcz + arm, r, g, b, a);
-        }
+        drawLine(consumer, entry, fcx - arm, fMinY, fcz, fcx + arm, fMinY, fcz, r, g, b, a);
+        drawLine(consumer, entry, fcx, fMinY, fcz - arm, fcx, fMinY, fcz + arm, r, g, b, a);
+        drawLine(consumer, entry, fcx - arm, fMaxY, fcz, fcx + arm, fMaxY, fcz, r, g, b, a);
+        drawLine(consumer, entry, fcx, fMaxY, fcz - arm, fcx, fMaxY, fcz + arm, r, g, b, a);
 
         // 4. Center 3D crosshair at mid-height (arm radius: 3 blocks)
         float cArm = 3.0F;
