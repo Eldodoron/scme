@@ -1,6 +1,9 @@
 package com.eldodoron.Scme.client;
 
 import com.eldodoron.Scme.Scme;
+import com.eldodoron.Scme.client.compat.AtmosphericsCompat;
+import com.eldodoron.Scme.client.compat.DistantHorizonsCompat;
+import com.eldodoron.Scme.client.fog.ArenaFogRenderer;
 import com.eldodoron.Scme.core.ArenaZone;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -333,6 +336,31 @@ public final class ArenaDebugRecorder {
                 mc.levelRenderer.countRenderedSections(),
                 camChunkLoaded,
                 camSectionReady));
+        if (DistantHorizonsCompat.isLoaded()) {
+            boolean borderFixActive = DistantHorizonsCompat.isVanillaFadeOverrideActive()
+                    || DistantHorizonsCompat.isOverdrawOverrideActive()
+                    || DistantHorizonsCompat.isDitherFadeOverrideActive();
+            String pushbackSuffix = DistantHorizonsCompat.isExitPushbackActive()
+                    ? String.format(Locale.ROOT, " | Pushback=R%d(%.2f)",
+                            DistantHorizonsCompat.getExitPushbackSettledChunks(),
+                            DistantHorizonsCompat.getExitPushbackTargetOverdraw())
+                    : "";
+            lines.add(String.format(Locale.ROOT,
+                    "Distant Horizons: API v%s | LODs=%s | VanillaFogOverride=%s | RenderOverride=%s | BorderFix=%s%s",
+                    DistantHorizonsCompat.getApiVersion(),
+                    DistantHorizonsCompat.shouldSuppressDhLods() ? "HIDDEN" : "VISIBLE",
+                    DistantHorizonsCompat.isVanillaFogOverrideActive(),
+                    DistantHorizonsCompat.isRenderingOverrideActive(),
+                    borderFixActive,
+                    pushbackSuffix));
+        }
+        if (AtmosphericsCompat.isLoaded()) {
+            lines.add(String.format(Locale.ROOT, "Atmospherics: Active=%s | Mode=%s | PreFog=[%.1f -> %.1f]",
+                    AtmosphericsCompat.isAtmosphericsActive(),
+                    AtmosphericsCompat.getConfiguredFogMode().id(),
+                    AtmosphericsCompat.getLastPreFogStart(),
+                    AtmosphericsCompat.getLastPreFogEnd()));
+        }
         return lines;
     }
 
@@ -443,7 +471,42 @@ public final class ArenaDebugRecorder {
             fogMap.put("effectiveRenderDistanceChunks", mc.options.getEffectiveRenderDistance());
             fogMap.put("gameRendererRenderDistanceBlocks", mc.gameRenderer.getRenderDistance());
             fogMap.put("gameRendererDepthFarBlocks", mc.gameRenderer.getDepthFar());
+            fogMap.put("arenaBorderFogEnabled", ArenaFogRenderer.isArenaShapedBorderFogEnabled());
+            fogMap.put("arenaBorderFogRendered", ArenaFogRenderer.wasLastFrameRendered());
+            fogMap.put("arenaBorderFogOuterRadiusX", ArenaFogRenderer.getLastOuterRadiusX());
+            fogMap.put("arenaBorderFogOuterRadiusZ", ArenaFogRenderer.getLastOuterRadiusZ());
+            fogMap.put("arenaBorderFogBandWidth", ArenaFogRenderer.getLastBandWidth());
             root.put("fogAndView", fogMap);
+
+            Map<String, Object> dhMap = new LinkedHashMap<>();
+            dhMap.put("installed", DistantHorizonsCompat.isLoaded());
+            dhMap.put("apiReady", DistantHorizonsCompat.isApiReady());
+            dhMap.put("apiVersion", DistantHorizonsCompat.getApiVersion());
+            dhMap.put("hideLodsConfig", DistantHorizonsCompat.isHideLodsInArenaEnabled());
+            dhMap.put("suppressingLods", DistantHorizonsCompat.shouldSuppressDhLods());
+            dhMap.put("renderingOverrideActive", DistantHorizonsCompat.isRenderingOverrideActive());
+            dhMap.put("adjustingVisibleLods", DistantHorizonsCompat.shouldAdjustVisibleDhLods());
+            dhMap.put("overdrawOverrideActive", DistantHorizonsCompat.isOverdrawOverrideActive());
+            dhMap.put("vanillaFadeOverrideActive", DistantHorizonsCompat.isVanillaFadeOverrideActive());
+            dhMap.put("ditherFadeOverrideActive", DistantHorizonsCompat.isDitherFadeOverrideActive());
+            dhMap.put("exitPushbackActive", DistantHorizonsCompat.isExitPushbackActive());
+            dhMap.put("exitPushbackRawCompiledChunks", DistantHorizonsCompat.getExitPushbackRawCompiledChunks());
+            dhMap.put("exitPushbackSettledChunks", DistantHorizonsCompat.getExitPushbackSettledChunks());
+            dhMap.put("exitPushbackTargetOverdraw", DistantHorizonsCompat.getExitPushbackTargetOverdraw());
+            dhMap.put("dhDisablingVanillaFog", DistantHorizonsCompat.isDhDisablingVanillaFog());
+            dhMap.put("vanillaFogOverrideActive", DistantHorizonsCompat.isVanillaFogOverrideActive());
+            dhMap.put("lastLodFrameCanceled", DistantHorizonsCompat.wasLastLodFrameCanceled());
+            dhMap.put("lastCapturedDhFogColorRgb", DistantHorizonsCompat.getLastCapturedDhFogColorRgb());
+            root.put("distantHorizons", dhMap);
+
+            Map<String, Object> atmosphericsMap = new LinkedHashMap<>();
+            atmosphericsMap.put("installed", AtmosphericsCompat.isLoaded());
+            atmosphericsMap.put("active", AtmosphericsCompat.isAtmosphericsActive());
+            atmosphericsMap.put("fogMode", AtmosphericsCompat.getConfiguredFogMode().id());
+            atmosphericsMap.put("yieldingTerrainFog", AtmosphericsCompat.wasLastTerrainFogYielded());
+            atmosphericsMap.put("lastPreFogStart", AtmosphericsCompat.getLastPreFogStart());
+            atmosphericsMap.put("lastPreFogEnd", AtmosphericsCompat.getLastPreFogEnd());
+            root.put("atmospherics", atmosphericsMap);
 
             Map<String, Object> renderMap = new LinkedHashMap<>();
             ClientChunkCache chunkSource = mc.level.getChunkSource();

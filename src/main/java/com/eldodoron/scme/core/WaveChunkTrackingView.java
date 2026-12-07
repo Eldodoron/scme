@@ -101,14 +101,20 @@ public record WaveChunkTrackingView(
     }
 
     public static boolean isCustomTrackingView(ChunkTrackingView view) {
-        return view instanceof ArenaChunkTrackingView || view instanceof WaveChunkTrackingView;
+        return view instanceof ArenaChunkTrackingView
+                || view instanceof WaveChunkTrackingView
+                || view instanceof EntryWaveChunkTrackingView;
     }
 
     /**
      * Extracts the tracking center chunk for {@link ArenaChunkTrackingView}, {@link WaveChunkTrackingView},
-     * or vanilla {@link ChunkTrackingView.Positioned}, or {@code null} for views without a center (e.g. {@link #EMPTY}).
+     * {@link EntryWaveChunkTrackingView}, or vanilla {@link ChunkTrackingView.Positioned}, or {@code null}
+     * for views without a center (e.g. {@link #EMPTY}).
      */
     public static ChunkPos extractCenter(ChunkTrackingView view) {
+        if (view instanceof EntryWaveChunkTrackingView entryView) {
+            return entryView.arenaView().center();
+        }
         if (view instanceof WaveChunkTrackingView waveView) {
             return waveView.center();
         }
@@ -147,6 +153,9 @@ public record WaveChunkTrackingView(
         }
         if (view instanceof WaveChunkTrackingView waveView) {
             return new int[]{waveView.minX(), waveView.maxX(), waveView.minZ(), waveView.maxZ()};
+        }
+        if (view instanceof EntryWaveChunkTrackingView entryView) {
+            return new int[]{entryView.minX(), entryView.maxX(), entryView.minZ(), entryView.maxZ()};
         }
         if (view instanceof ChunkTrackingView.Positioned pos) {
             int cx = pos.center().x;

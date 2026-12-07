@@ -47,6 +47,9 @@ public class PlayerChunkSenderMixin {
             ChunkPos chunkPos,
             CallbackInfoReturnable<List<LevelChunk>> cir
     ) {
+        if (!WaveLoadingController.isSmoothTransitionsEnabled()) {
+            return;
+        }
         int maxPerTick = WaveLoadingController.MAX_SINGLEPLAYER_CHUNKS_PER_TICK;
         if (this.memoryConnection && this.pendingChunks.size() > maxPerTick) {
             List<LevelChunk> ready = new ArrayList<>(Math.min(this.pendingChunks.size(), 64));

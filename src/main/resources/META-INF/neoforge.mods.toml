@@ -43,3 +43,17 @@ config="${mod_id}.mixins.json"
     ordering="AFTER"
     side="CLIENT"
 
+[[dependencies.${mod_id}]]
+    modId="distanthorizons"
+    type="optional"
+    versionRange="[2.0.0,)"
+    ordering="AFTER"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="atmospherics"
+    type="optional"
+    versionRange="[2.0.0,)"
+    ordering="AFTER"
+    side="CLIENT"
+

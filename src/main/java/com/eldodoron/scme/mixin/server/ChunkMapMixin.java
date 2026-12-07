@@ -4,6 +4,7 @@ import com.eldodoron.Scme.core.ArenaChunkTrackingView;
 import com.eldodoron.Scme.core.ArenaDetector;
 import com.eldodoron.Scme.core.ArenaLockManager;
 import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.Scme.core.EntryWaveChunkTrackingView;
 import com.eldodoron.Scme.core.WaveChunkTrackingView;
 import com.eldodoron.Scme.core.WaveLoadingController;
 import com.eldodoron.Scme.network.ModNetwork;
@@ -147,7 +148,6 @@ public abstract class ChunkMapMixin {
         ArenaZone targetLock = ArenaDetector.detectArena(player, previousLock, manualOverride).orElse(null);
 
         if (targetLock != null && targetLock.dimensionId().equals(this.level.dimension().location())) {
-            WaveLoadingController.removeTransition(uuid);
             SectionPos oldSectionPos = player.getLastSectionPos();
             SectionPos arenaCenterPos = targetLock.centerSectionPos();
             boolean inPlayerMap = this.playerMap.getAllPlayers().contains(player);
@@ -158,6 +158,7 @@ public abstract class ChunkMapMixin {
 
             // If transitioning into the arena (or changing spectator status), move tickets once to Arena Center
             if (!targetLock.equals(previousLock) || sectionChanged || (inPlayerMap && wasIgnored != shouldSkip)) {
+                ChunkTrackingView oldView = player.getChunkTrackingView();
                 ArenaLockManager.putActiveLock(uuid, targetLock);
                 player.setLastSectionPos(arenaCenterPos);
 
@@ -210,13 +211,61 @@ public abstract class ChunkMapMixin {
                     player.connection.send(new ClientboundSetChunkCacheRadiusPacket(targetVanillaRadius));
                 }
 
-                // Apply the Arena's exact shape-aware ChunkTrackingView (CIRCLE, SQUARE, DIAMOND, or RECTANGLE)
-                this.applyChunkTrackingView(player, targetLock.createTrackingView());
+                boolean isNewArena = previousLock == null || !previousLock.id().equals(targetLock.id());
+                WaveLoadingController.EntryWaveTransition existingEntry = WaveLoadingController.getEntryTransition(uuid);
+                if (isNewArena
+                        && WaveLoadingController.isSmoothTransitionsEnabled()
+                        && oldView != null
+                        && oldView != ChunkTrackingView.EMPTY
+                        && !(oldView instanceof EntryWaveChunkTrackingView)) {
+                    ChunkPos originCenter = Scme$resolveEntryOriginCenter(oldView, player.chunkPosition());
+                    int startRadius = WaveLoadingController.computeBoundingRadiusFromPoint(oldView, originCenter);
+                    int stopRadius = WaveLoadingController.computeEntryStopRadius(targetLock, originCenter.x, originCenter.z);
+                    if (startRadius > stopRadius) {
+                        WaveLoadingController.startEntryTransition(
+                                uuid,
+                                targetLock,
+                                originCenter,
+                                startRadius,
+                                stopRadius,
+                                ArenaDetector.getServerTick(this.level),
+                                oldView
+                        );
+                        WaveLoadingController.EntryWaveTransition started = WaveLoadingController.getEntryTransition(uuid);
+                        this.applyChunkTrackingView(
+                                player,
+                                started != null ? started.createTrackingView() : targetLock.createTrackingView()
+                        );
+                    } else {
+                        WaveLoadingController.removeTransition(uuid);
+                        this.applyChunkTrackingView(player, targetLock.createTrackingView());
+                    }
+                } else if (!isNewArena && existingEntry != null) {
+                    if (existingEntry.matchesZone(targetLock) && WaveLoadingController.isSmoothTransitionsEnabled()) {
+                        Scme$advanceEntryWaveTransition(player, existingEntry, targetLock, uuid);
+                    } else {
+                        WaveLoadingController.removeTransition(uuid);
+                        this.applyChunkTrackingView(player, targetLock.createTrackingView());
+                    }
+                } else {
+                    WaveLoadingController.removeTransition(uuid);
+                    this.applyChunkTrackingView(player, targetLock.createTrackingView());
+                }
+            } else {
+                WaveLoadingController.EntryWaveTransition entryWave = WaveLoadingController.getEntryTransition(uuid);
+                if (entryWave != null) {
+                    Scme$advanceEntryWaveTransition(player, entryWave, targetLock, uuid);
+                } else if (WaveLoadingController.getTransition(uuid) != null) {
+                    WaveLoadingController.removeTransition(uuid);
+                }
             }
 
             ci.cancel();
         } else if (previousLock != null) {
             // Transitioning OUT OF the Arena Lock back to standard player-centric loading
+            WaveLoadingController.EntryWaveTransition interruptedEntry = WaveLoadingController.getEntryTransition(uuid);
+            ChunkTrackingView currentExitView = player.getChunkTrackingView();
+
             String releaseReason = ArenaDetector.determineReleaseReason(player, previousLock, manualOverride);
             ArenaLockManager.removeActiveLock(uuid);
             Scme$updateArenaTicket(uuid, null);
@@ -236,16 +285,34 @@ public abstract class ChunkMapMixin {
                 ));
             }
 
-            int targetRadius = this.getPlayerViewDistance(player);
-            int startRadius = WaveLoadingController.computeEffectiveExitStartRadius(
-                    previousLock,
-                    exitChunk.x,
-                    exitChunk.z
-            );
-            ArenaChunkTrackingView retainedArenaView = (player.getChunkTrackingView() instanceof ArenaChunkTrackingView existingArenaView)
-                    ? existingArenaView
-                    : previousLock.createTrackingView();
-            WaveLoadingController.startTransition(uuid, startRadius, targetRadius, ArenaDetector.getServerTick(this.level), retainedArenaView);
+            if (WaveLoadingController.isSmoothTransitionsEnabled()) {
+                int targetRadius = this.getPlayerViewDistance(player);
+                int startRadius = WaveLoadingController.computeEffectiveExitStartRadius(
+                        previousLock,
+                        exitChunk.x,
+                        exitChunk.z
+                );
+                if (interruptedEntry != null) {
+                    startRadius = Math.max(startRadius, interruptedEntry.computeGuaranteedOverlapRadius(exitChunk.x, exitChunk.z));
+                }
+                ArenaChunkTrackingView retainedArenaView;
+                if (currentExitView instanceof ArenaChunkTrackingView existingArenaView) {
+                    retainedArenaView = existingArenaView;
+                } else if (currentExitView instanceof EntryWaveChunkTrackingView entryView) {
+                    retainedArenaView = entryView.arenaView();
+                } else {
+                    retainedArenaView = previousLock.createTrackingView();
+                }
+                WaveLoadingController.startTransition(
+                        uuid,
+                        startRadius,
+                        targetRadius,
+                        ArenaDetector.getServerTick(this.level),
+                        retainedArenaView
+                );
+            } else {
+                WaveLoadingController.removeTransition(uuid);
+            }
 
             SectionPos playerSec = SectionPos.of(player);
             SectionPos lastSec = player.getLastSectionPos();
@@ -267,8 +334,67 @@ public abstract class ChunkMapMixin {
     }
 
     @Unique
+    private static ChunkPos Scme$resolveEntryOriginCenter(ChunkTrackingView oldView, ChunkPos fallback) {
+        if (oldView instanceof ChunkTrackingView.Positioned pos) {
+            return pos.center();
+        }
+        if (oldView instanceof WaveChunkTrackingView waveView) {
+            return waveView.center();
+        }
+        return fallback;
+    }
+
+    @Unique
+    private void Scme$advanceEntryWaveTransition(
+            ServerPlayer player,
+            WaveLoadingController.EntryWaveTransition entryWave,
+            ArenaZone activeLock,
+            UUID uuid
+    ) {
+        if (!WaveLoadingController.isSmoothTransitionsEnabled() || !entryWave.matchesZone(activeLock)) {
+            WaveLoadingController.removeEntryTransition(uuid);
+            ChunkTrackingView expectedView = activeLock.createTrackingView();
+            ChunkTrackingView oldView = player.getChunkTrackingView();
+            if (!expectedView.equals(oldView)) {
+                if (player.connection != null && WaveChunkTrackingView.needsManualCenterPacket(oldView, expectedView)) {
+                    player.connection.send(new ClientboundSetChunkCacheCenterPacket(
+                            activeLock.centerChunkX(),
+                            activeLock.centerChunkZ()
+                    ));
+                }
+                this.applyChunkTrackingView(player, expectedView);
+            }
+            return;
+        }
+        entryWave.step(ArenaDetector.getServerTick(this.level));
+        ChunkTrackingView oldView = player.getChunkTrackingView();
+        ChunkTrackingView nextView = entryWave.createTrackingView();
+        if (!nextView.equals(oldView)) {
+            if (player.connection != null && WaveChunkTrackingView.needsManualCenterPacket(oldView, nextView)) {
+                ChunkPos nextCenter = WaveChunkTrackingView.extractCenter(nextView);
+                if (nextCenter != null) {
+                    player.connection.send(new ClientboundSetChunkCacheCenterPacket(nextCenter.x, nextCenter.z));
+                }
+            }
+            this.applyChunkTrackingView(player, nextView);
+        }
+        if (entryWave.isComplete()) {
+            WaveLoadingController.removeEntryTransition(uuid);
+        }
+    }
+
+    @Unique
     private void Scme$advanceWaveTransition(ServerPlayer player, WaveLoadingController.WaveTransition wave, UUID uuid) {
         int liveTarget = this.getPlayerViewDistance(player);
+        if (!WaveLoadingController.isSmoothTransitionsEnabled()) {
+            WaveLoadingController.removeTransition(uuid);
+            ChunkTrackingView oldView = player.getChunkTrackingView();
+            ChunkTrackingView targetView = ChunkTrackingView.of(player.chunkPosition(), liveTarget);
+            if (!targetView.equals(oldView)) {
+                this.applyChunkTrackingView(player, targetView);
+            }
+            return;
+        }
         wave.step(ArenaDetector.getServerTick(this.level), liveTarget);
         ChunkTrackingView oldView = player.getChunkTrackingView();
         ChunkTrackingView nextView = wave.createTrackingView(player.chunkPosition());
@@ -290,13 +416,19 @@ public abstract class ChunkMapMixin {
      * ChunkMap#tick() calls updateChunkTracking(ServerPlayer) every server tick for all players,
      * and ServerPlayer#updateOptions calls it whenever the client changes Video Settings.
      * Keep the player's ChunkTrackingView and client cache radius locked to the Arena's footprint,
-     * or smoothly advance the wave-loading expansion if recovering from an arena lock.
+     * or smoothly advance the wave-loading / wave-unloading transition if one is active.
      */
     @Inject(method = "updateChunkTracking", at = @At("HEAD"), cancellable = true)
     private void Scme$onUpdateChunkTracking(ServerPlayer player, CallbackInfo ci) {
         UUID uuid = player.getUUID();
         ArenaZone activeLock = ArenaLockManager.getActiveLock(uuid);
         if (activeLock != null && player.level() == this.level && activeLock.dimensionId().equals(this.level.dimension().location())) {
+            WaveLoadingController.EntryWaveTransition entryWave = WaveLoadingController.getEntryTransition(uuid);
+            if (entryWave != null) {
+                Scme$advanceEntryWaveTransition(player, entryWave, activeLock, uuid);
+                ci.cancel();
+                return;
+            }
             ChunkTrackingView currentTracking = player.getChunkTrackingView();
             if (currentTracking instanceof ArenaChunkTrackingView currentView
                     && currentView.matchesZone(activeLock)) {

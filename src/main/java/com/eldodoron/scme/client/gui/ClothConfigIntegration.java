@@ -578,10 +578,37 @@ public final class ClothConfigIntegration {
 
         generalTab.addEntry(fallbackSub.build());
 
-        // Fog Options
+        // Smooth Chunk Transitions (Wave Load / Unload)
+        boolean currentSmoothTransitions = !ScmeConfig.COMMON_SPEC.isLoaded()
+                || ScmeConfig.SMOOTH_CHUNK_TRANSITIONS.get();
+        generalTab.addEntry(eb.startBooleanToggle(
+                        Component.translatable("config.scme.general.smooth_chunk_transitions"),
+                        currentSmoothTransitions)
+                .setDefaultValue(true)
+                .setTooltip(
+                        Component.translatable("config.scme.general.smooth_chunk_transitions.tooltip.1"),
+                        Component.translatable("config.scme.general.smooth_chunk_transitions.tooltip.2")
+                )
+                .setSaveConsumer(val -> {
+                    if (val != currentSmoothTransitions) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.SMOOTH_CHUNK_TRANSITIONS.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
+                    }
+                })
+                .build());
+
+        // Arena Fog & Mod Compatibility Configuration
+        SubCategoryBuilder fogSub = eb.startSubCategory(Component.translatable("config.scme.category.fog"))
+                .setExpanded(true)
+                .setTooltip(Component.translatable("config.scme.category.fog.tooltip"));
+
         boolean currentClearFog = !ScmeConfig.COMMON_SPEC.isLoaded()
                 || ScmeConfig.EXPAND_FOG_AND_DEPTH_ENVELOPE.get();
-        generalTab.addEntry(eb.startBooleanToggle(
+        fogSub.add(eb.startBooleanToggle(
                         Component.translatable("config.scme.general.clear_fog"),
                         currentClearFog)
                 .setDefaultValue(true)
@@ -600,6 +627,82 @@ public final class ClothConfigIntegration {
                     }
                 })
                 .build());
+
+        boolean currentShapedFog = !ScmeConfig.COMMON_SPEC.isLoaded()
+                || ScmeConfig.ARENA_SHAPED_BORDER_FOG.get();
+        fogSub.add(eb.startBooleanToggle(
+                        Component.translatable("config.scme.fog.arena_shaped_border_fog"),
+                        currentShapedFog)
+                .setDefaultValue(true)
+                .setTooltip(
+                        Component.translatable("config.scme.fog.arena_shaped_border_fog.tooltip.1"),
+                        Component.translatable("config.scme.fog.arena_shaped_border_fog.tooltip.2"),
+                        Component.translatable("config.scme.fog.arena_shaped_border_fog.tooltip.3")
+                )
+                .setSaveConsumer(val -> {
+                    if (val != currentShapedFog) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.ARENA_SHAPED_BORDER_FOG.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
+                    }
+                })
+                .build());
+
+        boolean currentHideDhLods = ScmeConfig.COMMON_SPEC.isLoaded()
+                && ScmeConfig.HIDE_DISTANT_HORIZONS_LODS_IN_ARENA.get();
+        fogSub.add(eb.startBooleanToggle(
+                        Component.translatable("config.scme.fog.hide_dh_lods"),
+                        currentHideDhLods)
+                .setDefaultValue(false)
+                .setTooltip(
+                        Component.translatable("config.scme.fog.hide_dh_lods.tooltip.1"),
+                        Component.translatable("config.scme.fog.hide_dh_lods.tooltip.2"),
+                        Component.translatable("config.scme.fog.hide_dh_lods.tooltip.3")
+                )
+                .setSaveConsumer(val -> {
+                    if (val != currentHideDhLods) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.HIDE_DISTANT_HORIZONS_LODS_IN_ARENA.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                                com.eldodoron.Scme.client.compat.DistantHorizonsCompat.syncState();
+                            }
+                        });
+                    }
+                })
+                .build());
+
+        com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode currentAtmosphericsMode =
+                com.eldodoron.Scme.client.compat.AtmosphericsCompat.getConfiguredFogMode();
+        fogSub.add(eb.startEnumSelector(
+                        Component.translatable("config.scme.fog.atmospherics_mode"),
+                        com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode.class,
+                        currentAtmosphericsMode)
+                .setDefaultValue(com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode.ADAPT_TO_ARENA)
+                .setEnumNameProvider(e -> Component.literal(((com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode) e).displayName()))
+                .setTooltip(
+                        Component.translatable("config.scme.fog.atmospherics_mode.tooltip.1"),
+                        Component.translatable("config.scme.fog.atmospherics_mode.tooltip.2"),
+                        Component.translatable("config.scme.fog.atmospherics_mode.tooltip.3")
+                )
+                .setSaveConsumer(val -> {
+                    com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode next =
+                            val != null ? val : com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode.ADAPT_TO_ARENA;
+                    if (next != currentAtmosphericsMode) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.ATMOSPHERICS_FOG_MODE.set(next.id());
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
+                    }
+                })
+                .build());
+
+        generalTab.addEntry(fogSub.build());
 
         // In-World Arena Borders & Forcefield Configuration
         SubCategoryBuilder borderSub = eb.startSubCategory(Component.translatable("config.scme.category.borders"))

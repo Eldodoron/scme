@@ -1,5 +1,31 @@
 # Changelog for SCME Mod (Multiplayer Performance Enhancements)
 
+## 2026-12-07 – Smooth Chunk Transitions, Arena-Shaped Fog, Distant Horizons & Atmospherics Compatibility
+
+- **Smooth Chunk Entry & Exit Transitions**
+  - Added reverse entry wave unloading (`EntryWaveChunkTrackingView`, `WaveLoadingController`, `WaveChunkTrackingView`, `ChunkMapMixin`) that shrinks pre-entry outside chunks ring-by-ring (`ENTRY_SHRINK_STEP_PER_TICK = 1`) instead of popping them away all at once.
+  - Coordinated client-side lock/unlock interpolation (`ClientArenaState`, `ClientChunkCacheMixin`, `GameRendererMixin`, `SectionOcclusionGraphMixin`, `SodiumOcclusionCullerMixin`) and singleplayer chunk throttling (`PlayerChunkSenderMixin`).
+  - Added `smooth_chunk_transitions` config option (`ScmeConfig`) so instant snapping can be toggled if preferred.
+- **World-Space Arena-Shaped Border Fog (`scme:arena_fog`)**
+  - Added depth-buffer post-process arena-anchored fog (`ArenaFogRenderer`, `assets/scme/shaders/core/arena_fog.{vsh,fsh,json}`) matching exact arena shapes (Square, Rectangle, Circle, Diamond) in the active biome/Atmospherics fog color.
+  - Updated `FogRendererMixin` to coordinate rim fog and arena-shaped fog; automatically falls back to standard rim fog when an Iris/Oculus shaderpack is active or Distant Horizons LODs are visible.
+  - Cached Iris shaderpack detection on a 10-tick client poll in `ScmeShaderIntegration` to eliminate per-frame reflection overhead.
+  - Added `arena_shaped_border_fog` config option (`[fog]` section in `ScmeConfig`).
+- **Distant Horizons Compatibility & Progressive Exit Pushback**
+  - Added classloading-safe `DistantHorizonsCompat`, `DistantHorizonsBridge`, and isolated API 7.0+ `DistantHorizonsApi7Hooks` (zero direct DH imports in `DistantHorizonsCompat`; optional `CLIENT` dependency in `neoforge.mods.toml` and `compileOnly`/`testImplementation` DH API dependency in `build.gradle`).
+  - Added `hide_distant_horizons_lods_in_arena` config option (`[fog]`):
+    - **Arena-Only mode (ON):** Suppresses DH LOD rendering cleanly via `DhApiRenderProxy.setRenderingEnabled` without ghost-frame artifacts and restores vanilla fog cleanly.
+    - **Visible LODs mode (OFF, default):** Applies overdraw, vanilla-fade (`NONE`), and dither-fade overrides with `DhApiAfterRenderEvent` re-assertion so nearby LODs render solidly up to the arena edge without transparency gaps.
+  - Added zero-allocation `ExitPushbackController` on arena exit: probes RAM chunks in all 8 directions plus `LevelRenderer.isSectionCompiled` at `WORLD_SURFACE` across the camera's forward ~210° arc, delays retraction through an 8-tick Sodium settle buffer (`SODIUM_SETTLE_BUFFER_TICKS`), pulls overdraw back immediately on camera turns toward uncompiled terrain, and finishes cleanly via a 3-second (`60`-tick) stall detector (tracking both radius and `countRenderedSections()`) or a 15-second (`300`-tick) hard ceiling.
+- **Atmospherics Mod Compatibility**
+  - Added classloading-safe `AtmosphericsCompat` and optional `CLIENT` dependency in `neoforge.mods.toml`.
+  - Added `atmospherics_fog_mode` config option (`adapt_to_arena` / `preserve_atmospherics`) to resolve the `FogRenderer#setupFog` mixin priority race while preserving Atmospherics' biome, sunset, and night fog colors.
+- **Config GUI, Localization & Debug Telemetry**
+  - Exposed all new `[general]` and `[fog]` options in `ClothConfigIntegration`, `NativeFallbackConfigScreen`, and `assets/scme/lang/en_us.json`.
+  - Extended `ArenaDebugRecorder` (F8 snapshots & F3 debug line) and `ClientEvents` lifecycle hooks with arena fog, Distant Horizons (including `exitPushbackActive`, `exitPushbackRawCompiledChunks`, `exitPushbackSettledChunks`, `exitPushbackTargetOverdraw`), and Atmospherics telemetry.
+- **Unit Tests**
+  - Added `SmoothChunkTransitionsTest`, `ArenaFogRendererTest`, `DistantHorizonsCompatTest`, and `AtmosphericsCompatTest` (`130` tests across `9` suites passing via `.\gradlew.bat test --console=plain`).
+
 ## 2.1.0-beta.2 (2026-11-16) – ChunkMap / DistanceManager Desync Hardening
 
 - **Unknown-player tracking guard (`ChunkMapMixin`)**

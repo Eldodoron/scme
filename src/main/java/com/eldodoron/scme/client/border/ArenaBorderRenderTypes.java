@@ -48,6 +48,7 @@ public abstract class ArenaBorderRenderTypes extends RenderType {
     }
 
     public static void onRegisterShaders(RegisterShadersEvent event) {
+        energyBarrierShader = null;
         try {
             event.registerShader(
                     new ShaderInstance(event.getResourceProvider(), ENERGY_BARRIER_SHADER_ID, DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP),
@@ -57,6 +58,7 @@ public abstract class ArenaBorderRenderTypes extends RenderType {
                     }
             );
         } catch (IOException e) {
+            energyBarrierShader = null;
             Scme.LOGGER.warn("[SCME] Failed to load custom energy_barrier core shader; falling back to vanilla shader", e);
         }
     }

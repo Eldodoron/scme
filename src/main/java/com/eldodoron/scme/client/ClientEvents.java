@@ -88,11 +88,15 @@ public final class ClientEvents {
         modEventBus.addListener(ClientEvents::registerKeyMappings);
         modEventBus.addListener(ClientEvents::registerGuiLayers);
         modEventBus.addListener(com.eldodoron.Scme.client.border.ArenaBorderRenderTypes::onRegisterShaders);
+        modEventBus.addListener(com.eldodoron.Scme.client.fog.ArenaFogRenderer::onRegisterShaders);
         NeoForge.EVENT_BUS.addListener(ClientEvents::onClientTick);
         NeoForge.EVENT_BUS.addListener(ClientEvents::onDebugText);
         NeoForge.EVENT_BUS.addListener(ClientEvents::onClientLogout);
+        NeoForge.EVENT_BUS.addListener(com.eldodoron.Scme.client.fog.ArenaFogRenderer::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(ArenaOutlineRenderer::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(com.eldodoron.Scme.client.border.ArenaBorderRenderer::onRenderLevelStage);
+        com.eldodoron.Scme.client.compat.DistantHorizonsCompat.init();
+        com.eldodoron.Scme.client.compat.AtmosphericsCompat.init();
     }
 
     public static void registerConfigScreen(ModContainer modContainer) {
@@ -126,6 +130,9 @@ public final class ClientEvents {
 
     public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientArenaState.clear();
+        com.eldodoron.Scme.client.compat.DistantHorizonsCompat.clearState();
+        com.eldodoron.Scme.client.compat.AtmosphericsCompat.clearState();
+        com.eldodoron.Scme.client.fog.ArenaFogRenderer.clearState();
         com.eldodoron.Scme.client.gui.ClothConfigIntegration.clearCachedStructureSuggestions();
         cachedHudZone = null;
         cachedHudText = null;
@@ -137,6 +144,9 @@ public final class ClientEvents {
     public static void onClientTick(ClientTickEvent.Post event) {
         ArenaDebugRecorder.onClientTick();
         ClientArenaState.onClientTick();
+        com.eldodoron.Scme.client.compat.DistantHorizonsCompat.onClientTick();
+        com.eldodoron.Scme.client.compat.AtmosphericsCompat.onClientTick();
+        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.onClientTick();
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {

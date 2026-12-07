@@ -37,7 +37,15 @@ public class GameRendererMixin {
         }
         ArenaZone zone = ClientArenaState.getActiveZone();
         if (zone != null) {
-            return zone.requiredEnvelopeDistanceBlocks(this.renderDistance);
+            float targetDist = zone.requiredEnvelopeDistanceBlocks(this.renderDistance);
+            if (ClientArenaState.isLockTransitionActive()) {
+                float partialTick = (this.minecraft != null && this.minecraft.getTimer() != null)
+                        ? this.minecraft.getTimer().getGameTimeDeltaPartialTick(true)
+                        : 0.0F;
+                float progress = ClientArenaState.getLockTransitionProgress(partialTick);
+                return Mth.lerp(progress, this.renderDistance, targetDist);
+            }
+            return targetDist;
         }
         if (ClientArenaState.isUnlockTransitionActive()) {
             ArenaZone prev = ClientArenaState.getLastUnlockedZone();

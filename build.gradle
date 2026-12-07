@@ -69,6 +69,8 @@ dependencies {
     implementation "net.neoforged:neoforge:${neo_version}"
     compileOnly "me.shedaniel.cloth:cloth-config-neoforge:15.0.140"
     testImplementation "me.shedaniel.cloth:cloth-config-neoforge:15.0.140"
+    compileOnly "maven.modrinth:Xs0XTOVv:TuyyGndu"
+    testImplementation "maven.modrinth:Xs0XTOVv:TuyyGndu"
     compileOnly fileTree(dir: 'compile-libs', include: ['*.jar'])
     localRuntime "maven.modrinth:sodium:mc1.21.1-0.8.13-neoforge"
     localRuntime "maven.modrinth:l_enders-cataclysm:PsPYpoCC"

@@ -1,0 +1,24 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "srcalpha",
+        "dstrgb": "1-srcalpha"
+    },
+    "vertex": "scme:arena_fog",
+    "fragment": "scme:arena_fog",
+    "attributes": [
+        "Position"
+    ],
+    "samplers": [
+        { "name": "DepthSampler" }
+    ],
+    "uniforms": [
+        { "name": "InvViewProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ArenaCenterOffset", "type": "float", "count": 2, "values": [ 0.0, 0.0 ] },
+        { "name": "ArenaOuterRadius", "type": "float", "count": 2, "values": [ 142.0, 142.0 ] },
+        { "name": "ArenaShape", "type": "int", "count": 1, "values": [ 0 ] },
+        { "name": "FogBandWidth", "type": "float", "count": 1, "values": [ 42.0 ] },
+        { "name": "FogColor", "type": "float", "count": 4, "values": [ 0.5, 0.7, 1.0, 1.0 ] },
+        { "name": "TransitionAlpha", "type": "float", "count": 1, "values": [ 1.0 ] }
+    ]
+}

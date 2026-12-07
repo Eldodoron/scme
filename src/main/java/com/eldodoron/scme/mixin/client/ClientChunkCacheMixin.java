@@ -37,6 +37,7 @@ public class ClientChunkCacheMixin {
         int baseRadius = this.Scme$baseViewRadius > 0 ? this.Scme$baseViewRadius : viewRadius;
         ArenaZone zone = ClientArenaState.getActiveZone();
         boolean unlockActive = ClientArenaState.isUnlockTransitionActive();
+        int lockEntryCacheRadius = ClientArenaState.getLockEntryCacheRadius();
         if (zone != null || unlockActive || internalResize) {
             Minecraft mc = Minecraft.getInstance();
             int effectiveRd = (mc != null && mc.options != null) ? mc.options.getEffectiveRenderDistance() : 12;
@@ -45,7 +46,8 @@ public class ClientChunkCacheMixin {
                     baseRadius,
                     effectiveRd,
                     zone,
-                    unlockActive
+                    unlockActive,
+                    lockEntryCacheRadius
             );
         }
         return viewRadius;

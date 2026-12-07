@@ -46,7 +46,10 @@ public class SectionOcclusionGraphMixin {
         if (zone != null && this.viewArea != null) {
             int sectionX = SectionPos.blockToSectionCoord(targetOrigin.getX());
             int sectionZ = SectionPos.blockToSectionCoord(targetOrigin.getZ());
-            cir.setReturnValue(Scme$isSectionWithinArenaShape(zone, cameraPos, sectionX, sectionZ));
+            boolean inArena = Scme$isSectionWithinArenaShape(zone, cameraPos, sectionX, sectionZ);
+            if (inArena || !ClientArenaState.isLockTransitionActive()) {
+                cir.setReturnValue(inArena);
+            }
         }
     }
 
@@ -63,7 +66,9 @@ public class SectionOcclusionGraphMixin {
             int sectionX = SectionPos.blockToSectionCoord(targetOrigin.getX());
             int sectionZ = SectionPos.blockToSectionCoord(targetOrigin.getZ());
             if (!Scme$isSectionWithinArenaShape(zone, cameraPos, sectionX, sectionZ)) {
-                cir.setReturnValue(null);
+                if (!ClientArenaState.isLockTransitionActive()) {
+                    cir.setReturnValue(null);
+                }
                 return;
             }
             int maxVerticalBlocks = Math.max(this.viewArea.getViewDistance(), zone.chunkTrackingRadius() * 2 + 2) * 16;

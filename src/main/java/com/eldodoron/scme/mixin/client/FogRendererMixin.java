@@ -2,6 +2,9 @@ package com.eldodoron.Scme.mixin.client;
 
 import com.eldodoron.Scme.client.ArenaDebugRecorder;
 import com.eldodoron.Scme.client.ClientArenaState;
+import com.eldodoron.Scme.client.compat.AtmosphericsCompat;
+import com.eldodoron.Scme.client.compat.DistantHorizonsCompat;
+import com.eldodoron.Scme.client.fog.ArenaFogRenderer;
 import com.eldodoron.Scme.config.ScmeConfig;
 import com.eldodoron.Scme.core.ArenaZone;
 import com.mojang.blaze3d.shaders.FogShape;
@@ -15,6 +18,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -25,8 +29,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * while suppressing boss-bar / Nether spherical camera fog ({@code isFoggy} / {@code shouldCreateWorldFog()})
  * so that render distance is not reduced to 96m within arenas.
  */
-@Mixin(FogRenderer.class)
+@Mixin(value = FogRenderer.class, priority = 1500)
 public class FogRendererMixin {
+
+    @Unique
+    private static final float[] SCRATCH_FOG_BOUNDS = new float[2];
 
     /**
      * In Vanilla, {@code isFoggy} is set to {@code true} in the Nether and whenever a Boss Bar
@@ -75,20 +82,77 @@ public class FogRendererMixin {
                 || ScmeConfig.EXPAND_FOG_AND_DEPTH_ENVELOPE.get();
 
         if (transitionZone != null && expandFogEnabled && fluidInCamera == FogType.NONE && !hasBlindnessOrDarkness) {
+            float preStart = RenderSystem.getShaderFogStart();
+            float preEnd = RenderSystem.getShaderFogEnd();
+            boolean isSky = (fogMode == FogRenderer.FogMode.FOG_SKY);
+
             Vec3 camPos = camera.getPosition();
             float farEdgeDist = transitionZone.farEdgeDistanceBlocks(camPos.x, camPos.z);
             float farCornerDist = Math.max(farEdgeDist + 32.0F, transitionZone.farCornerDistanceBlocks(camPos.x, camPos.z));
 
-            boolean isSky = (fogMode == FogRenderer.FogMode.FOG_SKY);
-            float fogStart = isSky ? 0.0F : farEdgeDist;
-            float fogEnd = farCornerDist;
+            if (!isSky && AtmosphericsCompat.shouldYieldTerrainFogToAtmospherics()) {
+                AtmosphericsCompat.recordFrameState(preStart, preEnd, true);
+                ArenaDebugRecorder.recordFogState(
+                        false,
+                        preStart,
+                        preEnd,
+                        RenderSystem.getShaderFogShape(),
+                        isFoggy,
+                        true,
+                        farEdgeDist,
+                        farCornerDist
+                );
+                return;
+            }
+
+            float fogStart;
+            float fogEnd;
+            if (isSky) {
+                fogStart = 0.0F;
+                fogEnd = farCornerDist;
+            } else {
+                AtmosphericsCompat.recordFrameState(preStart, preEnd, false);
+                if (ArenaFogRenderer.shouldSuppressVanillaTerrainFog()) {
+                    fogStart = farCornerDist + 32.0F;
+                    fogEnd = farCornerDist + 96.0F;
+                } else {
+                    boolean atmosphericsActive = AtmosphericsCompat.isAtmosphericsActive();
+                    AtmosphericsCompat.adaptTerrainFogBounds(
+                            preStart,
+                            preEnd,
+                            farEdgeDist,
+                            farCornerDist,
+                            atmosphericsActive,
+                            SCRATCH_FOG_BOUNDS
+                    );
+                    fogStart = SCRATCH_FOG_BOUNDS[0];
+                    fogEnd = SCRATCH_FOG_BOUNDS[1];
+                }
+            }
 
             if (zone == null && ClientArenaState.isUnlockTransitionActive()) {
                 float progress = ClientArenaState.getUnlockTransitionProgress(partialTick);
-                float vanillaEnd = farPlaneDistance;
-                float vanillaStart = isSky ? 0.0F : farPlaneDistance * 0.75F;
-                fogStart = Mth.lerp(progress, fogStart, vanillaStart);
-                fogEnd = Mth.lerp(progress, fogEnd, vanillaEnd);
+                AtmosphericsCompat.resolveTransitionBaseline(preStart, preEnd, farPlaneDistance, isSky, SCRATCH_FOG_BOUNDS);
+                fogStart = Mth.lerp(progress, fogStart, SCRATCH_FOG_BOUNDS[0]);
+                fogEnd = Mth.lerp(progress, fogEnd, SCRATCH_FOG_BOUNDS[1]);
+            } else if (zone != null && ClientArenaState.isLockTransitionActive()) {
+                float progress = ClientArenaState.getLockTransitionProgress(partialTick);
+                AtmosphericsCompat.resolveTransitionBaseline(preStart, preEnd, farPlaneDistance, isSky, SCRATCH_FOG_BOUNDS);
+                fogStart = Mth.lerp(progress, SCRATCH_FOG_BOUNDS[0], fogStart);
+                fogEnd = Mth.lerp(progress, SCRATCH_FOG_BOUNDS[1], fogEnd);
+            }
+
+            if (!isSky && DistantHorizonsCompat.shouldPreserveDhDisabledVanillaFog()) {
+                DistantHorizonsCompat.resolveArenaTerrainFogBounds(
+                        preStart,
+                        preEnd,
+                        fogStart,
+                        fogEnd,
+                        true,
+                        SCRATCH_FOG_BOUNDS
+                );
+                fogStart = SCRATCH_FOG_BOUNDS[0];
+                fogEnd = SCRATCH_FOG_BOUNDS[1];
             }
 
             RenderSystem.setShaderFogStart(fogStart);
@@ -106,10 +170,13 @@ public class FogRendererMixin {
                     farCornerDist
             );
         } else {
+            float currentStart = RenderSystem.getShaderFogStart();
+            float currentEnd = RenderSystem.getShaderFogEnd();
+            AtmosphericsCompat.recordFrameState(currentStart, currentEnd, false);
             ArenaDebugRecorder.recordFogState(
                     fogMode == FogRenderer.FogMode.FOG_SKY,
-                    RenderSystem.getShaderFogStart(),
-                    RenderSystem.getShaderFogEnd(),
+                    currentStart,
+                    currentEnd,
                     RenderSystem.getShaderFogShape(),
                     isFoggy,
                     false,

@@ -40,6 +40,9 @@ public final class ScmeShaderIntegration {
     private static volatile boolean irisChecked = false;
     private static volatile Object irisApiInstance = null;
     private static volatile Method isShaderPackInUseMethod = null;
+    private static volatile boolean cachedShaderPackInUse = false;
+    private static int irisPollTickCounter = 0;
+    private static final int IRIS_POLL_INTERVAL_TICKS = 10;
 
     private ScmeShaderIntegration() {
     }
@@ -131,17 +134,34 @@ public final class ScmeShaderIntegration {
 
     /**
      * Returns {@code true} if Iris or Oculus is installed and currently has an active shaderpack enabled.
-     * Uses cached reflection so there is no hard dependency and zero per-frame lookup overhead.
+     * Uses a cached boolean refreshed periodically on client ticks so per-frame render hooks perform
+     * zero reflection overhead.
      */
     public static boolean isShaderPackInUse() {
         if (!irisChecked) {
             synchronized (ScmeShaderIntegration.class) {
                 if (!irisChecked) {
                     resolveIrisApi();
+                    cachedShaderPackInUse = queryIrisShaderPackInUse();
                     irisChecked = true;
                 }
             }
         }
+        return cachedShaderPackInUse;
+    }
+
+    public static void onClientTick() {
+        if (!irisChecked || irisApiInstance == null || isShaderPackInUseMethod == null) {
+            return;
+        }
+        irisPollTickCounter++;
+        if (irisPollTickCounter >= IRIS_POLL_INTERVAL_TICKS) {
+            irisPollTickCounter = 0;
+            cachedShaderPackInUse = queryIrisShaderPackInUse();
+        }
+    }
+
+    private static boolean queryIrisShaderPackInUse() {
         Object api = irisApiInstance;
         Method method = isShaderPackInUseMethod;
         if (api != null && method != null) {

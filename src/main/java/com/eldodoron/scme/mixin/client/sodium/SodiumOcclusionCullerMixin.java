@@ -38,7 +38,9 @@ public class SodiumOcclusionCullerMixin {
                     camera.intY,
                     maxDistance
             );
-            cir.setReturnValue(withinArena);
+            if (withinArena || !ClientArenaState.isLockTransitionActive()) {
+                cir.setReturnValue(withinArena);
+            }
         }
     }
 }

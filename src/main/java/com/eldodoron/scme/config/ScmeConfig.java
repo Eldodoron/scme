@@ -19,6 +19,12 @@ public class ScmeConfig {
     public static final ModConfigSpec.BooleanValue ENABLE_COMMANDS;
     public static final ModConfigSpec.BooleanValue EXPAND_ENTITY_TRACKING_IN_ARENA;
     public static final ModConfigSpec.BooleanValue EXPAND_FOG_AND_DEPTH_ENVELOPE;
+    public static final ModConfigSpec.BooleanValue SMOOTH_CHUNK_TRANSITIONS;
+
+    // Arena Fog & Mod Compatibility
+    public static final ModConfigSpec.BooleanValue ARENA_SHAPED_BORDER_FOG;
+    public static final ModConfigSpec.BooleanValue HIDE_DISTANT_HORIZONS_LODS_IN_ARENA;
+    public static final ModConfigSpec.ConfigValue<String> ATMOSPHERICS_FOG_MODE;
 
     // Arena Borders & Forcefields
     public static final ModConfigSpec.ConfigValue<String> GLOBAL_BORDER_STYLE;
@@ -107,6 +113,34 @@ public class ScmeConfig {
         EXPAND_FOG_AND_DEPTH_ENVELOPE = builder
                 .comment("Automatically expand terrain fog and far-plane depth cutoff to cover the full arena diameter (2 * R) so opposite edges never fade into fog.")
                 .define("expand_fog_and_depth_envelope", true);
+
+        SMOOTH_CHUNK_TRANSITIONS = builder
+                .comment("Smoothly wave-unload outside chunks ring-by-ring when entering an arena and wave-load them back when leaving.",
+                        "Prevents chunks from popping away abruptly on arena entry and eliminates exit chunk-loading stutter spikes.",
+                        "When disabled, arena entry and exit snap immediately to the target chunk view.")
+                .define("smooth_chunk_transitions", true);
+
+        builder.pop();
+
+        builder.comment("Arena Fog & External Mod Compatibility").push("fog");
+
+        ARENA_SHAPED_BORDER_FOG = builder
+                .comment("Render world-space arena-anchored fog matching the arena's exact shape (Square, Rectangle, Circle, Diamond) around the outer border.",
+                        "Stays locked to the arena perimeter regardless of where you stand so straight edges and corners stay smoothly fogged in the active biome/Atmospherics color.",
+                        "Automatically falls back to standard rim fog when an Iris shaderpack is active or Distant Horizons LODs are visible.")
+                .define("arena_shaped_border_fog", true);
+
+        HIDE_DISTANT_HORIZONS_LODS_IN_ARENA = builder
+                .comment("When Distant Horizons is installed, hide distant LOD terrain while locked inside an active arena so only the arena itself is visible.",
+                        "When OFF (default), Distant Horizons LODs stay visible beyond the arena and SCME preserves DH's disabled vanilla fog to avoid fog seams.",
+                        "When ON, SCME suppresses DH LOD rendering per-frame while locked (zero rebuild cost on exit) and temporarily restores vanilla/arena fog so the arena edge stays cleanly framed.")
+                .define("hide_distant_horizons_lods_in_arena", false);
+
+        ATMOSPHERICS_FOG_MODE = builder
+                .comment("Controls how SCME interacts with the Atmospherics mod's custom biome fog while locked inside an arena:",
+                        "  - 'adapt_to_arena'        : Keeps Atmospherics' biome/sunset/night fog colors and adapts its fog falloff onto the arena rim with smooth entry/exit transitions (default).",
+                        "  - 'preserve_atmospherics' : Leaves Atmospherics' interior biome fog distances untouched inside arenas.")
+                .define("atmospherics_fog_mode", "adapt_to_arena");
 
         builder.pop();
 
