@@ -1,7 +1,9 @@
 package com.eldodoron.Scme.client;
 
+import com.eldodoron.Scme.config.ScmeConfig;
 import com.eldodoron.Scme.core.ArenaChunkTrackingView;
 import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.Scme.core.DismissedArenaEntry;
 import com.eldodoron.Scme.core.WaveLoadingController;
 import com.eldodoron.Scme.network.ModNetwork;
 import net.minecraft.client.Minecraft;
@@ -9,6 +11,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Holds the client-side synchronized {@link ArenaZone} state and provides
@@ -29,6 +34,7 @@ public final class ClientArenaState {
     private static volatile boolean hudVisible = true;
     private static volatile boolean debugOverlayVisible = false;
     private static volatile boolean outlineVisible = false;
+    private static volatile List<DismissedArenaEntry> dismissedArenas = List.of();
     private static final ThreadLocal<Integer> INTERNAL_CHUNK_CACHE_RESIZE_DEPTH = ThreadLocal.withInitial(() -> 0);
 
     private ClientArenaState() {
@@ -40,6 +46,10 @@ public final class ClientArenaState {
 
     public static boolean isActive() {
         return activeZone != null;
+    }
+
+    public static boolean isDeveloperToolsEnabled() {
+        return ScmeConfig.COMMON_SPEC.isLoaded() && ScmeConfig.ENABLE_DEVELOPER_TOOLS.get();
     }
 
     public static boolean isHudVisible() {
@@ -442,8 +452,69 @@ public final class ClientArenaState {
         hudVisible = true;
         debugOverlayVisible = false;
         outlineVisible = false;
+        dismissedArenas = List.of();
         com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(null, 64.0);
         com.eldodoron.Scme.client.compat.DistantHorizonsCompat.onArenaZoneChanged(null, null, false);
+    }
+
+    public static List<DismissedArenaEntry> getDismissedArenas() {
+        return dismissedArenas;
+    }
+
+    public static void setDismissedArenas(List<DismissedArenaEntry> entries) {
+        dismissedArenas = entries != null ? List.copyOf(entries) : List.of();
+    }
+
+    public static boolean isDismissedLocally(String dimensionId, String zoneId) {
+        String key = DismissedArenaEntry.instanceKey(dimensionId, zoneId);
+        if (key.isEmpty()) {
+            return false;
+        }
+        for (DismissedArenaEntry entry : dismissedArenas) {
+            if (entry.key().equals(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void addDismissedArenaLocal(DismissedArenaEntry entry) {
+        if (entry == null || entry.key().isEmpty()) {
+            return;
+        }
+        List<DismissedArenaEntry> current = dismissedArenas;
+        List<DismissedArenaEntry> updated = new ArrayList<>(current.size() + 1);
+        for (DismissedArenaEntry existing : current) {
+            if (!existing.key().equals(entry.key())) {
+                updated.add(existing);
+            }
+        }
+        updated.add(entry);
+        dismissedArenas = List.copyOf(updated);
+    }
+
+    public static void removeDismissedArenaLocal(String dimensionId, String zoneId) {
+        String key = DismissedArenaEntry.instanceKey(dimensionId, zoneId);
+        if (key.isEmpty()) {
+            return;
+        }
+        List<DismissedArenaEntry> current = dismissedArenas;
+        List<DismissedArenaEntry> updated = new ArrayList<>(current.size());
+        boolean changed = false;
+        for (DismissedArenaEntry existing : current) {
+            if (existing.key().equals(key)) {
+                changed = true;
+            } else {
+                updated.add(existing);
+            }
+        }
+        if (changed) {
+            dismissedArenas = List.copyOf(updated);
+        }
+    }
+
+    public static void clearDismissedArenas() {
+        dismissedArenas = List.of();
     }
 
     /**

@@ -30,6 +30,7 @@ public final class DistantHorizonsCompat {
     public static final int EXIT_PUSHBACK_PROBE_INTERVAL_TICKS = 2;
     public static final float EXIT_PUSHBACK_MAX_OVERDRAW = 0.85F;
     public static final float FORWARD_ARC_DOT_THRESHOLD = -0.25F;
+    public static final float SHADER_DH_FAR_OVERRIDE_BLOCKS = 1.0F;
 
     private static final BlockPos.MutableBlockPos SCRATCH_PROBE_POS = new BlockPos.MutableBlockPos();
 
@@ -121,6 +122,41 @@ public final class DistantHorizonsCompat {
             boolean exitPushbackActive
     ) {
         return (arenaActive && !hideLodsConfig) || (!arenaActive && exitPushbackActive);
+    }
+
+    /**
+     * Computes the {@code far} uniform override for Iris's {@code IrisLodRenderProgram} so shaderpack
+     * {@code dh_terrain} / {@code dh_water} near-LOD dither cutoffs do not carve transparent rings
+     * around smaller locked arenas, or {@code -1.0F} when Iris's normal {@code far} should be used.
+     */
+    public static float computeShaderDhFarOverride(float vanillaFarBlocks) {
+        return computeShaderDhFarOverride(
+                ClientArenaState.isActive(),
+                isHideLodsInArenaEnabled(),
+                EXIT_PUSHBACK.isActive(),
+                EXIT_PUSHBACK.getTargetOverdraw(),
+                vanillaFarBlocks
+        );
+    }
+
+    public static float computeShaderDhFarOverride(
+            boolean arenaActive,
+            boolean hideLodsConfig,
+            boolean exitPushbackActive,
+            float exitPushbackOverdraw,
+            float vanillaFarBlocks
+    ) {
+        if (!shouldAdjustVisibleDhLods(arenaActive, hideLodsConfig, exitPushbackActive)) {
+            return -1.0F;
+        }
+        if (arenaActive) {
+            return SHADER_DH_FAR_OVERRIDE_BLOCKS;
+        }
+        float clampedOverdraw = Math.clamp(exitPushbackOverdraw, 0.0F, 1.0F);
+        return Math.max(
+                SHADER_DH_FAR_OVERRIDE_BLOCKS,
+                Math.max(SHADER_DH_FAR_OVERRIDE_BLOCKS, vanillaFarBlocks) * clampedOverdraw
+        );
     }
 
     /**

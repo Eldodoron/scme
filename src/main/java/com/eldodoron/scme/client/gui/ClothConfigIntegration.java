@@ -8,7 +8,10 @@ import com.eldodoron.Scme.core.ArenaActivationMode;
 import com.eldodoron.Scme.core.ArenaBorderStyle;
 import com.eldodoron.Scme.core.ArenaDetector;
 import com.eldodoron.Scme.core.ArenaShape;
+import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.Scme.core.DismissedArenaEntry;
 import com.eldodoron.Scme.core.StructureArenaProfiles;
+import com.eldodoron.Scme.network.C2SDismissedArenaActionPayload;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigCategory;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
@@ -22,6 +25,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -43,9 +47,9 @@ public final class ClothConfigIntegration {
      * Global Activation Mode selector for the General Tab.
      */
     public enum GuiActivationMode {
+        ONLY_DURING_BOSS_FIGHT("Only During Boss Fight", ArenaActivationMode.Mode.BOSS_ONLY),
         ALWAYS_ON_ENTER("Always On Enter", ArenaActivationMode.Mode.ALWAYS_ON_ENTER),
-        DISABLED("Disabled", ArenaActivationMode.Mode.DISABLED),
-        ONLY_DURING_BOSS_FIGHT("Only During Boss Fight", ArenaActivationMode.Mode.BOSS_ONLY);
+        DISABLED("Disabled", ArenaActivationMode.Mode.DISABLED);
 
         private final String label;
         private final ArenaActivationMode.Mode coreMode;
@@ -64,7 +68,7 @@ public final class ClothConfigIntegration {
         }
 
         public static GuiActivationMode fromCoreMode(ArenaActivationMode.Mode mode) {
-            if (mode == null) return ALWAYS_ON_ENTER;
+            if (mode == null) return ONLY_DURING_BOSS_FIGHT;
             return switch (mode) {
                 case ALWAYS_ON_ENTER -> ALWAYS_ON_ENTER;
                 case DISABLED -> DISABLED;
@@ -317,6 +321,7 @@ public final class ClothConfigIntegration {
 
         ConfigEntryBuilder eb = builder.entryBuilder();
         List<Runnable> pendingSaveActions = new ArrayList<>();
+        List<Runnable> pendingWorldArenaActions = new ArrayList<>();
         List<MutableStructureTuning> structureTunings = new ArrayList<>();
 
         ConfigCategory generalTab = builder.getOrCreateCategory(Component.translatable("config.scme.tab.general"));
@@ -347,7 +352,7 @@ public final class ClothConfigIntegration {
                         Component.translatable("config.scme.general.activation_mode"),
                         GuiActivationMode.class,
                         currentGuiMode)
-                .setDefaultValue(GuiActivationMode.ALWAYS_ON_ENTER)
+                .setDefaultValue(GuiActivationMode.ONLY_DURING_BOSS_FIGHT)
                 .setEnumNameProvider(e -> Component.literal(((GuiActivationMode) e).label()))
                 .setTooltip(
                         Component.translatable("config.scme.general.activation_mode.tooltip.1"),
@@ -360,6 +365,74 @@ public final class ClothConfigIntegration {
                     }
                 })
                 .build());
+
+        Minecraft mc = Minecraft.getInstance();
+        boolean inScmeWorld = mc != null && mc.level != null && mc.player != null
+                && mc.getConnection() != null
+                && mc.getConnection().hasChannel(C2SDismissedArenaActionPayload.TYPE);
+        if (inScmeWorld) {
+            ArenaZone activeZone = ClientArenaState.getActiveZone();
+            boolean canDismissCurrent = activeZone != null
+                    && !activeZone.manualLock()
+                    && !ClientArenaState.isDismissedLocally(activeZone.dimensionId().toString(), activeZone.id());
+            List<DismissedArenaEntry> dismissedList = ClientArenaState.getDismissedArenas();
+            if (canDismissCurrent || !dismissedList.isEmpty()) {
+                SubCategoryBuilder worldArenasSub = eb.startSubCategory(
+                                Component.translatable("config.scme.world_arenas.category"))
+                        .setExpanded(canDismissCurrent)
+                        .setTooltip(Component.translatable("config.scme.world_arenas.category.tooltip"));
+
+                if (canDismissCurrent) {
+                    int blockX = activeZone.centerChunkX() * BLOCKS_PER_CHUNK + 8;
+                    int blockZ = activeZone.centerChunkZ() * BLOCKS_PER_CHUNK + 8;
+                    worldArenasSub.add(eb.startBooleanToggle(
+                                    Component.translatable("config.scme.world_arenas.dismiss_current",
+                                            activeZone.displayName(), blockX, blockZ),
+                                    false)
+                            .setDefaultValue(false)
+                            .setYesNoTextSupplier(v -> Component.translatable(
+                                    v ? "config.scme.world_arenas.dismiss_yes"
+                                            : "config.scme.world_arenas.dismiss_no"))
+                            .setTooltip(Component.translatable("config.scme.world_arenas.dismiss_current.tooltip"))
+                            .setSaveConsumer(val -> {
+                                if (Boolean.TRUE.equals(val)) {
+                                    pendingWorldArenaActions.add(() -> {
+                                        ClientArenaState.addDismissedArenaLocal(DismissedArenaEntry.fromZone(activeZone));
+                                        PacketDistributor.sendToServer(C2SDismissedArenaActionPayload.dismiss(activeZone));
+                                    });
+                                }
+                            })
+                            .build());
+                }
+
+                for (DismissedArenaEntry entry : dismissedList) {
+                    worldArenasSub.add(eb.startBooleanToggle(
+                                    Component.translatable("config.scme.world_arenas.dismissed_entry",
+                                            entry.displayName(),
+                                            entry.centerBlockX(),
+                                            entry.centerBlockZ(),
+                                            entry.formattedDimensionName()),
+                                    true)
+                            .setDefaultValue(false)
+                            .setYesNoTextSupplier(v -> Component.translatable(
+                                    v ? "config.scme.world_arenas.state_dismissed"
+                                            : "config.scme.world_arenas.state_restore"))
+                            .setTooltip(Component.translatable("config.scme.world_arenas.dismissed_entry.tooltip"))
+                            .setSaveConsumer(val -> {
+                                if (Boolean.FALSE.equals(val)) {
+                                    pendingWorldArenaActions.add(() -> {
+                                        ClientArenaState.removeDismissedArenaLocal(entry.dimensionId(), entry.zoneId());
+                                        PacketDistributor.sendToServer(
+                                                C2SDismissedArenaActionPayload.restore(entry.dimensionId(), entry.zoneId()));
+                                    });
+                                }
+                            })
+                            .build());
+                }
+
+                generalTab.addEntry(worldArenasSub.build());
+            }
+        }
 
         // Generic fallback configuration
         SubCategoryBuilder fallbackSub = eb.startSubCategory(Component.translatable("config.scme.general.fallback_category"))
@@ -594,6 +667,25 @@ public final class ClothConfigIntegration {
                         pendingSaveActions.add(() -> {
                             if (ScmeConfig.COMMON_SPEC.isLoaded()) {
                                 ScmeConfig.SMOOTH_CHUNK_TRANSITIONS.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                        });
+                    }
+                })
+                .build());
+
+        boolean currentEntityTracking = !ScmeConfig.COMMON_SPEC.isLoaded()
+                || ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.get();
+        generalTab.addEntry(eb.startBooleanToggle(
+                        Component.translatable("config.scme.debug.entity_tracking"),
+                        currentEntityTracking)
+                .setDefaultValue(true)
+                .setTooltip(Component.translatable("config.scme.debug.entity_tracking.tooltip"))
+                .setSaveConsumer(val -> {
+                    if (val != currentEntityTracking) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.set(val);
                                 ConfigPersistenceManager.markTomlDirty();
                             }
                         });
@@ -1545,12 +1637,36 @@ public final class ClothConfigIntegration {
 
         ConfigCategory debugTab = builder.getOrCreateCategory(Component.translatable("config.scme.tab.debug"));
 
-        boolean currentShowHud = (!ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.SHOW_HUD_INDICATOR.get())
+        boolean currentDevTools = ScmeConfig.COMMON_SPEC.isLoaded()
+                && ScmeConfig.ENABLE_DEVELOPER_TOOLS.get();
+        debugTab.addEntry(eb.startBooleanToggle(
+                        Component.translatable("config.scme.debug.enable_developer_tools"),
+                        currentDevTools)
+                .setDefaultValue(false)
+                .setTooltip(Component.translatable("config.scme.debug.enable_developer_tools.tooltip"))
+                .setSaveConsumer(val -> {
+                    if (val != currentDevTools) {
+                        pendingSaveActions.add(() -> {
+                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
+                                ScmeConfig.ENABLE_DEVELOPER_TOOLS.set(val);
+                                ConfigPersistenceManager.markTomlDirty();
+                            }
+                            if (!val) {
+                                ClientArenaState.setDebugOverlayVisible(false);
+                                ClientArenaState.setOutlineVisible(false);
+                            }
+                        });
+                    }
+                })
+                .build());
+
+        boolean currentShowHud = ScmeConfig.COMMON_SPEC.isLoaded()
+                && ScmeConfig.SHOW_HUD_INDICATOR.get()
                 && ClientArenaState.isHudVisible();
         debugTab.addEntry(eb.startBooleanToggle(
                         Component.translatable("config.scme.debug.show_hud"),
                         currentShowHud)
-                .setDefaultValue(true)
+                .setDefaultValue(false)
                 .setTooltip(Component.translatable("config.scme.debug.show_hud.tooltip"))
                 .setSaveConsumer(val -> {
                     if (val != currentShowHud) {
@@ -1565,31 +1681,12 @@ public final class ClothConfigIntegration {
                 })
                 .build());
 
-        boolean currentEntityTracking = !ScmeConfig.COMMON_SPEC.isLoaded()
-                || ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.get();
-        debugTab.addEntry(eb.startBooleanToggle(
-                        Component.translatable("config.scme.debug.entity_tracking"),
-                        currentEntityTracking)
-                .setDefaultValue(true)
-                .setTooltip(Component.translatable("config.scme.debug.entity_tracking.tooltip"))
-                .setSaveConsumer(val -> {
-                    if (val != currentEntityTracking) {
-                        pendingSaveActions.add(() -> {
-                            if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                                ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.set(val);
-                                ConfigPersistenceManager.markTomlDirty();
-                            }
-                        });
-                    }
-                })
-                .build());
-
-        boolean currentChatNotify = !ScmeConfig.COMMON_SPEC.isLoaded()
-                || ScmeConfig.SEND_CHAT_NOTIFICATIONS.get();
+        boolean currentChatNotify = ScmeConfig.COMMON_SPEC.isLoaded()
+                && ScmeConfig.SEND_CHAT_NOTIFICATIONS.get();
         debugTab.addEntry(eb.startBooleanToggle(
                         Component.translatable("config.scme.debug.chat_notifications"),
                         currentChatNotify)
-                .setDefaultValue(true)
+                .setDefaultValue(false)
                 .setTooltip(Component.translatable("config.scme.debug.chat_notifications.tooltip"))
                 .setSaveConsumer(val -> {
                     if (val != currentChatNotify) {
@@ -1659,6 +1756,13 @@ public final class ClothConfigIntegration {
                     }
                 }
             });
+            for (Runnable worldAction : pendingWorldArenaActions) {
+                try {
+                    worldAction.run();
+                } catch (Exception e) {
+                    Scme.LOGGER.warn("[SCME Config] Failed to apply per-world arena dismiss/restore action", e);
+                }
+            }
             ArenaDetector.reloadConfigArenas();
             refreshInGamePlayers();
         });

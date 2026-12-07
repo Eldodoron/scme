@@ -3,7 +3,10 @@ package com.eldodoron.Scme.network;
 import com.eldodoron.Scme.Scme;
 import com.eldodoron.Scme.core.ArenaDetector;
 import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.Scme.core.DismissedArenaEntry;
 import net.minecraft.server.level.ServerPlayer;
+
+import java.util.List;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -30,6 +33,18 @@ public final class ModNetwork {
                 C2SToggleQuickLockPayload.TYPE,
                 C2SToggleQuickLockPayload.STREAM_CODEC,
                 C2SToggleQuickLockPayload::handle
+        );
+
+        registrar.playToClient(
+                S2CDismissedArenasSyncPayload.TYPE,
+                S2CDismissedArenasSyncPayload.STREAM_CODEC,
+                S2CDismissedArenasSyncPayload::handle
+        );
+
+        registrar.playToServer(
+                C2SDismissedArenaActionPayload.TYPE,
+                C2SDismissedArenaActionPayload.STREAM_CODEC,
+                C2SDismissedArenaActionPayload::handle
         );
     }
 
@@ -95,6 +110,14 @@ public final class ModNetwork {
     public static void sendUnlockSyncToClient(ServerPlayer player, String releaseReason, String bossMatchedEntity) {
         if (isScmeClient(player)) {
             PacketDistributor.sendToPlayer(player, S2CArenaLockSyncPayload.unlocked(releaseReason, bossMatchedEntity));
+        }
+    }
+
+    public static void sendDismissedArenasSync(ServerPlayer player, List<DismissedArenaEntry> entries) {
+        if (player != null
+                && player.connection != null
+                && player.connection.hasChannel(S2CDismissedArenasSyncPayload.TYPE)) {
+            PacketDistributor.sendToPlayer(player, new S2CDismissedArenasSyncPayload(entries));
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.eldodoron.Scme.client.border;
 
 import com.eldodoron.Scme.client.ClientArenaState;
+import com.eldodoron.Scme.client.shader.ScmeShaderIntegration;
 import com.eldodoron.Scme.config.ScmeConfig;
 import com.eldodoron.Scme.core.ArenaBorderStyle;
 import com.eldodoron.Scme.core.ArenaDetector;
@@ -10,20 +11,25 @@ import com.eldodoron.Scme.core.StructureArenaProfiles;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
 
 /**
  * High-performance, zero-fog-dependency in-world renderer for SCME Arena Borders & Forcefields.
  * <p>
  * Key performance & visual guarantees:
  * <ul>
- *     <li><b>Rendered in {@code AFTER_WEATHER}:</b> Guaranteed to render in front of clouds and weather
- *     without being clipped by the cloud render pass. Perfectly aligned with vanilla's WorldBorder pass.</li>
+ *     <li><b>Stage-Adaptive Rendering ({@code AFTER_WEATHER} / {@code AFTER_LEVEL}):</b> Renders in
+ *     {@code AFTER_WEATHER} in vanilla (matching {@code renderWorldBorder()}), and shifts to
+ *     {@code AFTER_LEVEL} when an Iris/Oculus shaderpack is active so pack clouds and post-processing
+ *     cannot draw over the barrier while preserving world depth occlusion.</li>
  *     <li><b>Independence from Minecraft Fog:</b> Rendered via pure world geometry. Never alters Minecraft fog bounds,
  *     ensuring 100% compatibility with Distant Horizons, Iris, and Sodium.</li>
  *     <li><b>Full Vertical Y Coverage:</b> Fully encloses underground dungeons from floor to ceiling, and extends
@@ -49,9 +55,20 @@ public final class ArenaBorderRenderer {
     private ArenaBorderRenderer() {
     }
 
+    public static boolean shouldUsePostShaderStage(boolean shaderPackInUse) {
+        return shaderPackInUse;
+    }
+
+    public static RenderLevelStageEvent.Stage resolveTargetStage(boolean shaderPackInUse) {
+        return shouldUsePostShaderStage(shaderPackInUse)
+                ? RenderLevelStageEvent.Stage.AFTER_LEVEL
+                : RenderLevelStageEvent.Stage.AFTER_WEATHER;
+    }
+
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        // AFTER_WEATHER executes after clouds and weather, matching vanilla renderWorldBorder()
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+        boolean shaderPackInUse = ScmeShaderIntegration.isShaderPackInUse();
+        RenderLevelStageEvent.Stage targetStage = resolveTargetStage(shaderPackInUse);
+        if (event.getStage() != targetStage) {
             return;
         }
 
@@ -149,14 +166,37 @@ public final class ArenaBorderRenderer {
 
         // 5. Render boundary geometry
         PoseStack poseStack = event.getPoseStack();
+        if (poseStack == null) {
+            poseStack = new PoseStack();
+        }
         MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
 
-        poseStack.pushPose();
-        poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
+        if (targetStage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            Matrix4f prevProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
+            VertexSorting prevVertexSorting = RenderSystem.getVertexSorting();
+            Matrix4fStack mvStack = RenderSystem.getModelViewStack();
+            RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
+            mvStack.pushMatrix();
+            mvStack.mul(event.getModelViewMatrix());
+            RenderSystem.applyModelViewMatrix();
+            try {
+                poseStack.pushPose();
+                poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
+                renderBorderGeometry(poseStack, bufferSource, zone, style, px, py, pz, cx, cz, rx, rz, minY, maxY, pillarMinY, pillarMaxY, red, green, blue, alpha, baseAlpha, warningDist);
+                poseStack.popPose();
+            } finally {
+                mvStack.popMatrix();
+                RenderSystem.applyModelViewMatrix();
+                RenderSystem.setProjectionMatrix(prevProjection, prevVertexSorting);
+            }
+        } else {
+            poseStack.pushPose();
+            poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
 
-        renderBorderGeometry(poseStack, bufferSource, zone, style, px, py, pz, cx, cz, rx, rz, minY, maxY, pillarMinY, pillarMaxY, red, green, blue, alpha, baseAlpha, warningDist);
+            renderBorderGeometry(poseStack, bufferSource, zone, style, px, py, pz, cx, cz, rx, rz, minY, maxY, pillarMinY, pillarMaxY, red, green, blue, alpha, baseAlpha, warningDist);
 
-        poseStack.popPose();
+            poseStack.popPose();
+        }
     }
 
     public static double computeDistanceToEdge(ArenaShape shape, double px, double pz, double cx, double cz, double rx, double rz) {

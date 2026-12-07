@@ -394,6 +394,7 @@ public final class ArenaDetector {
         ensureConfigArenasLoaded();
 
         ServerLevel level = player.serverLevel();
+        PlayerDismissedArenas.ensureLoaded(level.getServer());
         ResourceLocation dimId = level.dimension().location();
         double px = player.getX();
         double py = player.getY();
@@ -410,7 +411,8 @@ public final class ArenaDetector {
 
         // Check active arena lock and hysteresis boundaries (Retention).
         // Manual locks are managed exclusively by manualOverride above so clearing/toggling them releases immediately.
-        if (shouldRetainManualOrAutoLock(currentLock, null, dimId, px, py, pz)) {
+        if (shouldRetainManualOrAutoLock(currentLock, null, dimId, px, py, pz)
+                && !PlayerDismissedArenas.isDismissed(player.getUUID(), dimId, currentLock.id())) {
             String structId = extractStructureIdFromZone(currentLock);
             String modNs = extractModNamespaceFromZone(currentLock, structId);
             ArenaActivationMode.Mode mode = ArenaActivationMode.resolveEffectiveMode(currentLock.id(), structId, modNs);
@@ -440,6 +442,9 @@ public final class ArenaDetector {
         // Check custom registered arenas (both config-loaded and programmatic API arenas)
         for (ArenaZone zone : getCustomArenas()) {
             if (zone.dimensionId().equals(dimId) && zone.shouldActivate(px, py, pz)) {
+                if (PlayerDismissedArenas.isDismissed(player.getUUID(), dimId, zone.id())) {
+                    continue;
+                }
                 ArenaActivationMode.Mode mode = ArenaActivationMode.resolveEffectiveMode(zone.id(), zone.id(), "custom");
                 if (mode == ArenaActivationMode.Mode.DISABLED) {
                     continue;
@@ -453,7 +458,8 @@ public final class ArenaDetector {
 
         // Check End dimension built-in detectors
         if (level.dimension().equals(Level.END)) {
-            if (isDetectMainEndIsland()) {
+            if (isDetectMainEndIsland()
+                    && !PlayerDismissedArenas.isDismissed(player.getUUID(), dimId, "end_main_island")) {
                 ArenaActivationMode.Mode mode = ArenaActivationMode.resolveEffectiveMode("end_main_island", "minecraft:end_main_island", "minecraft");
                 if (mode != ArenaActivationMode.Mode.DISABLED) {
                     int chunkRadius = getMainEndChunkRadius();
@@ -496,39 +502,41 @@ public final class ArenaDetector {
                 int gridZ = (int) Math.round(pz / (double) separation) * separation;
                 if (gridX != 0 || gridZ != 0) {
                     String zoneId = "chaos_island_" + gridX + "_" + gridZ;
-                    ArenaActivationMode.Mode mode = ArenaActivationMode.resolveEffectiveMode(zoneId, "draconicevolution:chaos_island", "draconicevolution");
-                    if (mode != ArenaActivationMode.Mode.DISABLED) {
-                        int chunkRadius = getChaosIslandChunkRadius();
-                        int enterBlocks = getChaosIslandEnterRadius();
-                        int exitBlocks = getChaosIslandExitRadius();
-                        int centerChunkX = SectionPos.blockToSectionCoord(gridX);
-                        int centerChunkZ = SectionPos.blockToSectionCoord(gridZ);
-                        StructureArenaProfiles.Profile chaosProf = StructureArenaProfiles.getProfile("draconicevolution:chaos_island");
-                        int chaosSky = chaosProf != null ? chaosProf.extraSkyHeadroomBlocks() : 24;
-                        int chaosMaxY = 232 + chaosSky;
-                        int chaosVExit = chaosProf != null ? chaosProf.verticalExitBufferBlocks() : 16;
-                        ArenaZone chaosIsland = new ArenaZone(
-                                zoneId,
-                                "Chaos Island (" + gridX + ", " + gridZ + ")",
-                                dimId,
-                                centerChunkX,
-                                centerChunkZ,
-                                chunkRadius,
-                                chunkRadius,
-                                ArenaShape.CIRCLE,
-                                enterBlocks,
-                                enterBlocks,
-                                exitBlocks,
-                                exitBlocks,
-                                0,
-                                chaosMaxY,
-                                chaosVExit,
-                                false
-                        );
-                        if (chaosIsland.shouldActivate(px, py, pz)) {
-                            if (mode == ArenaActivationMode.Mode.ALWAYS_ON_ENTER
-                                    || hasActiveBossNearWithGrace(player, level, zoneId, enterBlocks + 32)) {
-                                return Optional.of(chaosIsland);
+                    if (!PlayerDismissedArenas.isDismissed(player.getUUID(), dimId, zoneId)) {
+                        ArenaActivationMode.Mode mode = ArenaActivationMode.resolveEffectiveMode(zoneId, "draconicevolution:chaos_island", "draconicevolution");
+                        if (mode != ArenaActivationMode.Mode.DISABLED) {
+                            int chunkRadius = getChaosIslandChunkRadius();
+                            int enterBlocks = getChaosIslandEnterRadius();
+                            int exitBlocks = getChaosIslandExitRadius();
+                            int centerChunkX = SectionPos.blockToSectionCoord(gridX);
+                            int centerChunkZ = SectionPos.blockToSectionCoord(gridZ);
+                            StructureArenaProfiles.Profile chaosProf = StructureArenaProfiles.getProfile("draconicevolution:chaos_island");
+                            int chaosSky = chaosProf != null ? chaosProf.extraSkyHeadroomBlocks() : 24;
+                            int chaosMaxY = 232 + chaosSky;
+                            int chaosVExit = chaosProf != null ? chaosProf.verticalExitBufferBlocks() : 16;
+                            ArenaZone chaosIsland = new ArenaZone(
+                                    zoneId,
+                                    "Chaos Island (" + gridX + ", " + gridZ + ")",
+                                    dimId,
+                                    centerChunkX,
+                                    centerChunkZ,
+                                    chunkRadius,
+                                    chunkRadius,
+                                    ArenaShape.CIRCLE,
+                                    enterBlocks,
+                                    enterBlocks,
+                                    exitBlocks,
+                                    exitBlocks,
+                                    0,
+                                    chaosMaxY,
+                                    chaosVExit,
+                                    false
+                            );
+                            if (chaosIsland.shouldActivate(px, py, pz)) {
+                                if (mode == ArenaActivationMode.Mode.ALWAYS_ON_ENTER
+                                        || hasActiveBossNearWithGrace(player, level, zoneId, enterBlocks + 32)) {
+                                    return Optional.of(chaosIsland);
+                                }
                             }
                         }
                     }
@@ -549,7 +557,11 @@ public final class ArenaDetector {
             try {
                 Optional<ArenaZone> result = provider.apply(player, currentLock);
                 if (result.isPresent()) {
-                    return result;
+                    ArenaZone provided = result.get();
+                    if (provided.manualLock()
+                            || !PlayerDismissedArenas.isDismissed(player.getUUID(), provided.dimensionId(), provided.id())) {
+                        return result;
+                    }
                 }
             } catch (Exception e) {
                 Scme.LOGGER.error("Error in custom DynamicArenaProvider", e);
@@ -858,6 +870,10 @@ public final class ArenaDetector {
         }
         if (currentDim != null && !currentDim.equals(lock.dimensionId())) {
             return "DIMENSION";
+        }
+        if (!lock.manualLock() && playerUuid != null
+                && PlayerDismissedArenas.isDismissed(playerUuid, lock.dimensionId(), lock.id())) {
+            return "DISMISSED";
         }
         String structId = extractStructureIdFromZone(lock);
         String modNs = extractModNamespaceFromZone(lock, structId);
@@ -1366,6 +1382,9 @@ public final class ArenaDetector {
                 int cx = SectionPos.blockToSectionCoord(center.getX());
                 int cz = SectionPos.blockToSectionCoord(center.getZ());
                 String zoneId = "boss_struct:" + structIdStr + ":" + cx + "_" + cz;
+                if (PlayerDismissedArenas.isDismissed(player.getUUID(), dimId, zoneId)) {
+                    continue;
+                }
 
                 ArenaActivationMode.Mode mode = ArenaActivationMode.resolveEffectiveMode(zoneId, structIdStr, modNs);
                 if (mode == ArenaActivationMode.Mode.DISABLED) {

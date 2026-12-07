@@ -16,6 +16,7 @@ public class ScmeConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends String>> PER_TARGET_MODE_RULES;
     public static final ModConfigSpec.BooleanValue SEND_CHAT_NOTIFICATIONS;
     public static final ModConfigSpec.BooleanValue SHOW_HUD_INDICATOR;
+    public static final ModConfigSpec.BooleanValue ENABLE_DEVELOPER_TOOLS;
     public static final ModConfigSpec.BooleanValue ENABLE_COMMANDS;
     public static final ModConfigSpec.BooleanValue EXPAND_ENTITY_TRACKING_IN_ARENA;
     public static final ModConfigSpec.BooleanValue EXPAND_FOG_AND_DEPTH_ENVELOPE;
@@ -71,10 +72,10 @@ public class ScmeConfig {
 
         GLOBAL_ACTIVATION_MODE = builder
                 .comment("Global activation mode for Spatial Chunk Management Engine (SCME):",
-                        "  - 'always_on_enter': Lock immediately upon entering any detected arena structure/island (default).",
-                        "  - 'boss_only'      : Lock ONLY when a live Boss Entity is present inside or near the arena.",
+                        "  - 'boss_only'      : Lock ONLY when a live Boss Entity is present inside or near the arena (default).",
+                        "  - 'always_on_enter': Lock immediately upon entering any detected arena structure/island.",
                         "  - 'disabled'       : Disable automatic locking globally unless overridden per area/mod.")
-                .define("global_activation_mode", "always_on_enter");
+                .define("global_activation_mode", "boss_only");
 
         PER_TARGET_MODE_RULES = builder
                 .comment("Fine-grained per-area, per-mod, or per-entity mode overrides.",
@@ -94,11 +95,16 @@ public class ScmeConfig {
 
         SEND_CHAT_NOTIFICATIONS = builder
                 .comment("Send a concise status message in chat/overlay when locking or unlocking an arena.")
-                .define("send_chat_notifications", true);
+                .define("send_chat_notifications", false);
 
         SHOW_HUD_INDICATOR = builder
                 .comment("Render a compact non-intrusive HUD badge when anchored to an arena.")
-                .define("show_hud_indicator", true);
+                .define("show_hud_indicator", false);
+
+        ENABLE_DEVELOPER_TOOLS = builder
+                .comment("Enable SCME developer/debugging tools (snapshot capture keybind, F3 debug telemetry lines, live telemetry overlay, and 3D arena outlines).",
+                        "Disabled by default so modpack players never accidentally trigger snapshots or diagnostic rendering.")
+                .define("enable_developer_tools", false);
 
         ENABLE_COMMANDS = builder
                 .comment("Enable debug and management commands (/scme).",

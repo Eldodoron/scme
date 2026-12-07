@@ -105,6 +105,9 @@ public final class ArenaDebugRecorder {
             float farEdgeDist,
             float farCornerDist
     ) {
+        if (!ClientArenaState.isDeveloperToolsEnabled()) {
+            return;
+        }
         if (isSkyMode) {
             lastSkyFogStart = fogStart;
             lastSkyFogEnd = fogEnd;
@@ -120,11 +123,14 @@ public final class ArenaDebugRecorder {
     }
 
     public static void recordSodiumSearchDistance(float searchDistance) {
+        if (!ClientArenaState.isDeveloperToolsEnabled()) {
+            return;
+        }
         lastSodiumSearchDistance = searchDistance;
     }
 
     public static void onArenaActivated(ArenaZone zone) {
-        if (!ClientArenaState.isDebugOverlayVisible()) {
+        if (!ClientArenaState.isDeveloperToolsEnabled() || !ClientArenaState.isDebugOverlayVisible()) {
             return;
         }
         ticksSinceActivation = 0;
@@ -134,7 +140,7 @@ public final class ArenaDebugRecorder {
 
     public static void onArenaReleased(ArenaZone previousZone) {
         ticksSinceActivation = -1;
-        if (!ClientArenaState.isDebugOverlayVisible()) {
+        if (!ClientArenaState.isDeveloperToolsEnabled() || !ClientArenaState.isDebugOverlayVisible()) {
             return;
         }
         String reasonTag = "NONE".equalsIgnoreCase(lastReleaseReason) ? "" : "_" + lastReleaseReason;
@@ -147,7 +153,7 @@ public final class ArenaDebugRecorder {
             return;
         }
 
-        if (!ClientArenaState.isDebugOverlayVisible()) {
+        if (!ClientArenaState.isDeveloperToolsEnabled() || !ClientArenaState.isDebugOverlayVisible()) {
             ticksSinceActivation = -1;
             return;
         }

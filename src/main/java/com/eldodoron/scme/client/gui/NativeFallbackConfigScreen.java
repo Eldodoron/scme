@@ -5,6 +5,9 @@ import com.eldodoron.Scme.config.ConfigPersistenceManager;
 import com.eldodoron.Scme.config.ScmeConfig;
 import com.eldodoron.Scme.core.ArenaActivationMode;
 import com.eldodoron.Scme.core.ArenaDetector;
+import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.Scme.core.DismissedArenaEntry;
+import com.eldodoron.Scme.network.C2SDismissedArenaActionPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,6 +18,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 
@@ -44,6 +48,10 @@ public final class NativeFallbackConfigScreen extends Screen {
     private com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode atmosphericsFogMode;
     private com.eldodoron.Scme.core.ArenaBorderStyle borderStyle;
     private double borderAlpha;
+    private final ArenaZone activeNonManualZone;
+    private final List<DismissedArenaEntry> dismissedEntries;
+    private boolean dismissCurrentArena = false;
+    private boolean restoreAllDismissed = false;
 
     public NativeFallbackConfigScreen(Screen parent) {
         super(Component.translatable("config.scme.title"));
@@ -51,9 +59,9 @@ public final class NativeFallbackConfigScreen extends Screen {
         this.enabled = ArenaDetector.isModEnabled();
         this.globalMode = ArenaActivationMode.getGlobalMode();
         this.clearFog = !ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.EXPAND_FOG_AND_DEPTH_ENVELOPE.get();
-        this.showHudBadge = !ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.SHOW_HUD_INDICATOR.get();
+        this.showHudBadge = ScmeConfig.COMMON_SPEC.isLoaded() && ScmeConfig.SHOW_HUD_INDICATOR.get();
         this.expandEntityTracking = !ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.get();
-        this.sendChatNotifications = !ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.SEND_CHAT_NOTIFICATIONS.get();
+        this.sendChatNotifications = ScmeConfig.COMMON_SPEC.isLoaded() && ScmeConfig.SEND_CHAT_NOTIFICATIONS.get();
         this.showTelemetryOverlay = ClientArenaState.isDebugOverlayVisible();
         this.showOutlineOverlay = ClientArenaState.isOutlineVisible();
         this.enableCommands = ScmeConfig.COMMON_SPEC.isLoaded() && ScmeConfig.ENABLE_COMMANDS.get();
@@ -70,6 +78,25 @@ public final class NativeFallbackConfigScreen extends Screen {
             this.borderStyle = com.eldodoron.Scme.core.ArenaBorderStyle.OFF;
         }
         this.borderAlpha = ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.GLOBAL_BORDER_ALPHA.get() : 0.8;
+
+        Minecraft mc = Minecraft.getInstance();
+        boolean inScmeWorld = mc != null && mc.level != null && mc.player != null
+                && mc.getConnection() != null
+                && mc.getConnection().hasChannel(C2SDismissedArenaActionPayload.TYPE);
+        if (inScmeWorld) {
+            ArenaZone active = ClientArenaState.getActiveZone();
+            if (active != null
+                    && !active.manualLock()
+                    && !ClientArenaState.isDismissedLocally(active.dimensionId().toString(), active.id())) {
+                this.activeNonManualZone = active;
+            } else {
+                this.activeNonManualZone = null;
+            }
+            this.dismissedEntries = ClientArenaState.getDismissedArenas();
+        } else {
+            this.activeNonManualZone = null;
+            this.dismissedEntries = List.of();
+        }
     }
 
     @Override
@@ -89,9 +116,9 @@ public final class NativeFallbackConfigScreen extends Screen {
 
         this.addRenderableWidget(CycleButton.builder((ArenaActivationMode.Mode m) -> Component.literal(m.displayName()))
                 .withValues(List.of(
+                        ArenaActivationMode.Mode.BOSS_ONLY,
                         ArenaActivationMode.Mode.ALWAYS_ON_ENTER,
-                        ArenaActivationMode.Mode.DISABLED,
-                        ArenaActivationMode.Mode.BOSS_ONLY
+                        ArenaActivationMode.Mode.DISABLED
                 ))
                 .withInitialValue(this.globalMode)
                 .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.general.activation_mode.tooltip")))
@@ -198,6 +225,40 @@ public final class NativeFallbackConfigScreen extends Screen {
                         Component.translatable("config.scme.fog.atmospherics_mode.short"),
                         (btn, val) -> this.atmosphericsFogMode = val));
 
+        int row9Y = startY + spacing * 9;
+        boolean hasDismissCurrent = this.activeNonManualZone != null;
+        boolean hasRestoreList = !this.dismissedEntries.isEmpty();
+        if ((hasDismissCurrent || hasRestoreList) && row9Y + buttonHeight < this.height - 32) {
+            if (hasDismissCurrent && hasRestoreList) {
+                this.addRenderableWidget(CycleButton.onOffBuilder(this.dismissCurrentArena)
+                        .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.world_arenas.dismiss_current.tooltip")))
+                        .create(centerX - buttonWidth / 2, row9Y, halfWidth, buttonHeight,
+                                Component.literal("Dismiss Current"),
+                                (btn, val) -> this.dismissCurrentArena = val));
+
+                this.addRenderableWidget(CycleButton.onOffBuilder(this.restoreAllDismissed)
+                        .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.world_arenas.dismissed_entry.tooltip")))
+                        .create(centerX - buttonWidth / 2 + halfWidth + 4, row9Y, halfWidth, buttonHeight,
+                                Component.literal("Restore Dismissed (" + this.dismissedEntries.size() + ")"),
+                                (btn, val) -> this.restoreAllDismissed = val));
+            } else if (hasDismissCurrent) {
+                int bx = this.activeNonManualZone.centerChunkX() * 16 + 8;
+                int bz = this.activeNonManualZone.centerChunkZ() * 16 + 8;
+                this.addRenderableWidget(CycleButton.onOffBuilder(this.dismissCurrentArena)
+                        .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.world_arenas.dismiss_current.tooltip")))
+                        .create(centerX - buttonWidth / 2, row9Y, buttonWidth, buttonHeight,
+                                Component.translatable("config.scme.world_arenas.dismiss_current",
+                                        this.activeNonManualZone.displayName(), bx, bz),
+                                (btn, val) -> this.dismissCurrentArena = val));
+            } else {
+                this.addRenderableWidget(CycleButton.onOffBuilder(this.restoreAllDismissed)
+                        .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.world_arenas.dismissed_entry.tooltip")))
+                        .create(centerX - buttonWidth / 2, row9Y, buttonWidth, buttonHeight,
+                                Component.literal("Restore Dismissed Arenas (" + this.dismissedEntries.size() + ")"),
+                                (btn, val) -> this.restoreAllDismissed = val));
+            }
+        }
+
         int bottomY = this.height - 28;
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, btn -> this.onClose())
                 .bounds(centerX - 142, bottomY, 138, 20)
@@ -237,6 +298,19 @@ public final class NativeFallbackConfigScreen extends Screen {
         });
 
         com.eldodoron.Scme.client.compat.DistantHorizonsCompat.syncState();
+
+        if (this.dismissCurrentArena && this.activeNonManualZone != null) {
+            ClientArenaState.addDismissedArenaLocal(DismissedArenaEntry.fromZone(this.activeNonManualZone));
+            PacketDistributor.sendToServer(C2SDismissedArenaActionPayload.dismiss(this.activeNonManualZone));
+        }
+        if (this.restoreAllDismissed && !this.dismissedEntries.isEmpty()) {
+            for (DismissedArenaEntry entry : this.dismissedEntries) {
+                ClientArenaState.removeDismissedArenaLocal(entry.dimensionId(), entry.zoneId());
+                PacketDistributor.sendToServer(
+                        C2SDismissedArenaActionPayload.restore(entry.dimensionId(), entry.zoneId()));
+            }
+        }
+
         ArenaDetector.reloadConfigArenas();
         refreshLocalServerPlayers();
     }

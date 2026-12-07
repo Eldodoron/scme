@@ -1,5 +1,24 @@
 # Changelog for SCME Mod (Multiplayer Performance Enhancements)
 
+## 2026-12-07 – Boss-Only Default, Per-World Arena Dismissal, Iris/DH Shader Fixes & Clean Modpack Defaults
+
+- **Boss-Only Default Activation Mode**
+  - Changed the default `global_activation_mode` from `always_on_enter` to `boss_only` (`Mode.BOSS_ONLY`) across `ScmeConfig`, `ArenaActivationMode`, `ClothConfigIntegration`, `NativeFallbackConfigScreen`, `assets/scme/lang/en_us.json`, and `ArenaZoneTest` so SCME stays unobtrusive during regular exploration and cleared structures, activating only during live boss fights by default.
+- **Per-Player, Per-World Specific Arena Dismissal & Restoration**
+  - Added `DismissedArenaEntry`, `DismissedArenasSavedData` (`saves/<world>/data/scme_dismissed_arenas.dat`, capped at 256 entries per player), and `PlayerDismissedArenas` to allow dismissing a single specific structure instance at its exact `(dimension, zoneId)` location for one player in one world save without affecting other players, other structures of the same type, or other worlds.
+  - Integrated dismissal filtering across `ArenaDetector` (retention, custom arenas, Main End Island, Chaos Islands, boss structure scanning, and dynamic providers) and `determineReleaseReason(...)` (`"DISMISSED"`, bypassing boss entity scans), plus `PlayerLoggedInEvent` sync and `ServerStoppedEvent` cleanup in `Scme`.
+  - Added `S2CDismissedArenasSyncPayload` and `C2SDismissedArenaActionPayload` (`ModNetwork`, `ClientPacketHandlers`, `ClientArenaState`, `ClientEvents`) so non-OP Survival players can dismiss/restore their own per-world instances with immediate unlock/re-evaluation and dimension-change persistence.
+  - Added in-world **"This World — Specific Arena Instances"** dismiss/restore controls to `ClothConfigIntegration` (General tab, keeping per-world actions separate from TOML writes) and compact dismiss/restore controls to `NativeFallbackConfigScreen` with localization keys in `en_us.json`.
+- **Iris / Distant Horizons Shader & Arena Border Rendering Fixes**
+  - Added `@Pseudo` mixin `IrisLodRenderProgramMixin` (`net.irisshaders.iris.compat.dh.IrisLodRenderProgram`, registered in `scme.mixins.json`) and `DistantHorizonsCompat.computeShaderDhFarOverride(...)` to override the `far` uniform strictly on DH's `dh_terrain`/`dh_water` shader programs when LODs remain visible inside an arena or during exit pushback, preventing shaderpacks from dithering near LODs while smoothly scaling back and restoring `vanillaFarBlocks` on exit.
+  - Updated `ArenaBorderRenderer` (`resolveTargetStage` / `shouldUsePostShaderStage`) to render in `AFTER_LEVEL` (with restored projection and model-view matrices) when an Iris/Oculus shaderpack is active and `AFTER_WEATHER` in vanilla, preventing shaderpack clouds and post-processing from drawing over arena borders.
+  - Added `LEQUAL_DEPTH_TEST` to `ArenaBorderRenderTypes` for proper terrain depth occlusion of translucent barriers.
+- **Clean Modpack Defaults & Developer Tools Gate**
+  - Added `enable_developer_tools` config option (default `false`) in `ScmeConfig` and `ClientArenaState.isDeveloperToolsEnabled()`, gating F3 debug telemetry lines, F8 snapshot keybind, live telemetry overlay, `ArenaDebugRecorder` hooks, and 3D arena outlines (`ArenaOutlineRenderer`).
+  - Changed `show_hud_indicator` and `send_chat_notifications` defaults to `false` (`ScmeConfig`, `ClientEvents`, `ArenaLockManager`, `ClothConfigIntegration`, `NativeFallbackConfigScreen`) and moved gameplay `expand_entity_tracking_in_arena` (still `true` by default) from the Debug tab to the General tab in `ClothConfigIntegration`.
+- **Unit Tests**
+  - Added `PlayerDismissedArenasTest` (`7` tests) and expanded `DistantHorizonsCompatTest` and `ArenaZoneTest` (`139` tests across `10` suites passing via `.\gradlew.bat test --console=plain`).
+
 ## 2026-12-07 – Smooth Chunk Transitions, Arena-Shaped Fog, Distant Horizons & Atmospherics Compatibility
 
 - **Smooth Chunk Entry & Exit Transitions**

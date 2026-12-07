@@ -5,6 +5,7 @@ import com.eldodoron.Scme.config.ScmeConfig;
 import com.eldodoron.Scme.core.ArenaActivationMode;
 import com.eldodoron.Scme.core.ArenaDetector;
 import com.eldodoron.Scme.core.ArenaLockManager;
+import com.eldodoron.Scme.core.PlayerDismissedArenas;
 import com.eldodoron.Scme.core.WaveLoadingController;
 import com.eldodoron.Scme.network.ModNetwork;
 import com.mojang.logging.LogUtils;
@@ -76,6 +77,14 @@ public class Scme {
             ArenaDetector.clearRecentBossPresence();
             ArenaDetector.clearStructureBoxCache();
             ArenaActivationMode.resetRuntimeOverrides();
+            PlayerDismissedArenas.clearAll();
+        }
+
+        @SubscribeEvent
+        public static void onPlayerLoggedIn(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
+            if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                PlayerDismissedArenas.syncToPlayer(serverPlayer);
+            }
         }
 
         @SubscribeEvent

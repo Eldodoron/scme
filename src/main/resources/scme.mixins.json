@@ -19,6 +19,7 @@
     "client.SectionOcclusionGraphMixin",
     "client.ViewAreaAccessor",
     "client.ViewAreaMixin",
+    "client.iris.IrisLodRenderProgramMixin",
     "client.sodium.SodiumOcclusionCullerMixin",
     "client.sodium.SodiumRenderSectionManagerMixin"
   ],

@@ -1,6 +1,7 @@
 package com.eldodoron.Scme.client;
 
 import com.eldodoron.Scme.network.S2CArenaLockSyncPayload;
+import com.eldodoron.Scme.network.S2CDismissedArenasSyncPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
@@ -23,5 +24,9 @@ public final class ClientPacketHandlers {
                 ClientArenaState.setActiveZone(null);
             }
         });
+    }
+
+    public static void handleDismissedArenasSync(S2CDismissedArenasSyncPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ClientArenaState.setDismissedArenas(payload.entries()));
     }
 }

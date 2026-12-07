@@ -123,6 +123,9 @@ public final class ClientEvents {
     }
 
     public static void onDebugText(CustomizeGuiOverlayEvent.DebugText event) {
+        if (!ClientArenaState.isDeveloperToolsEnabled()) {
+            return;
+        }
         List<String> left = event.getLeft();
         left.add("");
         left.addAll(ArenaDebugRecorder.buildOverlayLines());
@@ -130,6 +133,7 @@ public final class ClientEvents {
 
     public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientArenaState.clear();
+        ClientArenaState.clearDismissedArenas();
         com.eldodoron.Scme.client.compat.DistantHorizonsCompat.clearState();
         com.eldodoron.Scme.client.compat.AtmosphericsCompat.clearState();
         com.eldodoron.Scme.client.fog.ArenaFogRenderer.clearState();
@@ -221,6 +225,9 @@ public final class ClientEvents {
         }
 
         while (CAPTURE_SNAPSHOT_KEY.consumeClick()) {
+            if (!ClientArenaState.isDeveloperToolsEnabled()) {
+                continue;
+            }
             Path snapshot = ArenaDebugRecorder.captureSnapshot("KEYBIND_F8", true);
             if (snapshot != null) {
                 mc.player.displayClientMessage(
@@ -232,6 +239,9 @@ public final class ClientEvents {
         }
 
         while (TOGGLE_OUTLINE_KEY.consumeClick()) {
+            if (!ClientArenaState.isDeveloperToolsEnabled()) {
+                continue;
+            }
             boolean visible = ClientArenaState.toggleOutlineVisible();
             mc.player.displayClientMessage(
                     Component.literal("[SCME] 3D Arena Outline: " + (visible ? "ON" : "OFF"))
@@ -292,7 +302,8 @@ public final class ClientEvents {
         ArenaZone zone = ClientArenaState.getActiveZone();
         boolean showBadge = zone != null
                 && ClientArenaState.isHudVisible()
-                && (!ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.SHOW_HUD_INDICATOR.get());
+                && ScmeConfig.COMMON_SPEC.isLoaded()
+                && ScmeConfig.SHOW_HUD_INDICATOR.get();
 
         if (showBadge) {
             String text = getFormattedHudBadgeText(zone);
@@ -308,7 +319,7 @@ public final class ClientEvents {
             bottomY = y - 4;
         }
 
-        if (ClientArenaState.isDebugOverlayVisible()) {
+        if (ClientArenaState.isDeveloperToolsEnabled() && ClientArenaState.isDebugOverlayVisible()) {
             List<String> lines = ArenaDebugRecorder.buildOverlayLines();
             int maxLineWidth = 0;
             for (String line : lines) {

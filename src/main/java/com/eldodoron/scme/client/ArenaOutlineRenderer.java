@@ -36,7 +36,7 @@ public final class ArenaOutlineRenderer {
             return;
         }
 
-        if (!ClientArenaState.isOutlineVisible()) {
+        if (!ClientArenaState.isDeveloperToolsEnabled() || !ClientArenaState.isOutlineVisible()) {
             return;
         }
 

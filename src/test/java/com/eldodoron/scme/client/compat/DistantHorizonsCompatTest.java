@@ -1,6 +1,7 @@
 package com.eldodoron.Scme.client.compat;
 
 import com.eldodoron.Scme.client.ClientArenaState;
+import com.eldodoron.Scme.client.border.ArenaBorderRenderer;
 import com.eldodoron.Scme.config.ScmeConfig;
 import com.eldodoron.Scme.core.ArenaShape;
 import com.eldodoron.Scme.core.ArenaZone;
@@ -915,6 +916,37 @@ public class DistantHorizonsCompatTest {
         @Override
         public void addChangeListener(Consumer<T> onValueChangeFunc) {
         }
+    }
+
+    @Test
+    @DisplayName("Shader DH far override prevents near-LOD dithering while scaling smoothly during exit pushback")
+    void testComputeShaderDhFarOverride() {
+        assertEquals(-1.0F,
+                DistantHorizonsCompat.computeShaderDhFarOverride(false, false, false, 0.0F, 272.0F),
+                0.0001F, "Unlocked must not override DH shader far uniform");
+        assertEquals(-1.0F,
+                DistantHorizonsCompat.computeShaderDhFarOverride(true, true, false, 0.0F, 272.0F),
+                0.0001F, "Locked with hidden DH LODs must not override DH shader far uniform");
+        assertEquals(DistantHorizonsCompat.SHADER_DH_FAR_OVERRIDE_BLOCKS,
+                DistantHorizonsCompat.computeShaderDhFarOverride(true, false, false, 0.0F, 272.0F),
+                0.0001F, "Locked with visible DH LODs must clamp DH shader far to 1.0 block");
+
+        assertEquals(DistantHorizonsCompat.SHADER_DH_FAR_OVERRIDE_BLOCKS,
+                DistantHorizonsCompat.computeShaderDhFarOverride(false, false, true, 0.0F, 272.0F),
+                0.0001F);
+        assertEquals(136.0F,
+                DistantHorizonsCompat.computeShaderDhFarOverride(false, false, true, 0.5F, 272.0F),
+                0.0001F);
+        assertEquals(231.2F,
+                DistantHorizonsCompat.computeShaderDhFarOverride(false, false, true, 0.85F, 272.0F),
+                0.01F);
+    }
+
+    @Test
+    @DisplayName("ArenaBorderRenderer selects post-shader AFTER_LEVEL stage only when a shaderpack is active")
+    void testBarrierTargetStageSelection() {
+        assertFalse(ArenaBorderRenderer.shouldUsePostShaderStage(false));
+        assertTrue(ArenaBorderRenderer.shouldUsePostShaderStage(true));
     }
 
     private static final class StubInternalHandle<T> implements DistantHorizonsBridge.DhInternalConfigHandle<T> {

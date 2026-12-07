@@ -258,9 +258,9 @@ public final class ArenaActivationMode {
             return runtimeGlobalModeOverride;
         }
         if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-            return Mode.fromString(ScmeConfig.GLOBAL_ACTIVATION_MODE.get(), Mode.ALWAYS_ON_ENTER);
+            return Mode.fromString(ScmeConfig.GLOBAL_ACTIVATION_MODE.get(), Mode.BOSS_ONLY);
         }
-        return Mode.ALWAYS_ON_ENTER;
+        return Mode.BOSS_ONLY;
     }
 
     public static void setGlobalMode(Mode mode) {

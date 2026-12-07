@@ -294,6 +294,6 @@ public final class ArenaLockManager {
     }
 
     private static boolean shouldNotifyChat() {
-        return !ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.SEND_CHAT_NOTIFICATIONS.get();
+        return ScmeConfig.COMMON_SPEC.isLoaded() && ScmeConfig.SEND_CHAT_NOTIFICATIONS.get();
     }
 }

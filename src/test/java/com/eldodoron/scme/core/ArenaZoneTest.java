@@ -974,13 +974,23 @@ class ArenaZoneTest {
 
     @Test
     void testDevDebugSettingsToggledOffByDefault() {
-        // 1. Config spec defaults for commands, generic structure catch-all, and size filter must be off
+        // 1. Config spec defaults for developer tools, HUD badge, chat notifications, commands, generic catch-all, and size filter must be off; gameplay entity tracking stays on
+        assertEquals(Boolean.FALSE, com.eldodoron.Scme.config.ScmeConfig.ENABLE_DEVELOPER_TOOLS.getDefault(),
+                "Developer tools config specification must default to false");
+        assertEquals(Boolean.FALSE, com.eldodoron.Scme.config.ScmeConfig.SHOW_HUD_INDICATOR.getDefault(),
+                "HUD indicator config specification must default to false");
+        assertEquals(Boolean.FALSE, com.eldodoron.Scme.config.ScmeConfig.SEND_CHAT_NOTIFICATIONS.getDefault(),
+                "Chat notifications config specification must default to false");
+        assertEquals(Boolean.TRUE, com.eldodoron.Scme.config.ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.getDefault(),
+                "Gameplay entity tracking must remain true by default");
         assertEquals(Boolean.FALSE, com.eldodoron.Scme.config.ScmeConfig.ENABLE_COMMANDS.getDefault(),
                 "Commands config specification must default to false");
         assertEquals(Boolean.FALSE, com.eldodoron.Scme.config.ScmeConfig.CONSIDER_ALL_STRUCTURES.getDefault(),
                 "Consider All Structures must default to false");
         assertEquals(0, com.eldodoron.Scme.config.ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.getDefault(),
                 "Structure size filter (min horizontal span sum) must default to 0 (off)");
+        assertFalse(com.eldodoron.Scme.client.ClientArenaState.isDeveloperToolsEnabled(),
+                "Developer tools must be disabled when config spec is unloaded or default");
 
         // 2. All client keybinds must be unbound by default
         assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.Scme.client.ClientEvents.TOGGLE_HUD_KEY.getDefaultKey());
@@ -1489,7 +1499,7 @@ class ArenaZoneTest {
         assertEquals(ArenaActivationMode.Mode.DISABLED, ArenaActivationMode.getGlobalMode());
 
         ArenaActivationMode.resetRuntimeOverrides();
-        assertEquals(ArenaActivationMode.Mode.ALWAYS_ON_ENTER, ArenaActivationMode.getGlobalMode());
+        assertEquals(ArenaActivationMode.Mode.BOSS_ONLY, ArenaActivationMode.getGlobalMode());
         assertFalse(ArenaActivationMode.getAreaModes().containsKey("custom_arena"));
         assertFalse(ArenaActivationMode.getModModes().containsKey("custom_mod"));
     }
