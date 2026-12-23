@@ -42,6 +42,9 @@ import java.util.function.BiFunction;
  */
 public final class ScmeApi {
 
+    /** Semantic version of the SCME Public Java API, Datapack schema, and KubeJS contract. */
+    public static final String API_VERSION = "1.0.0";
+
     private ScmeApi() {
     }
 

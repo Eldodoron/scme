@@ -56,9 +56,9 @@ repositories {
 }
 
 dependencies {
-    compileOnly "maven.modrinth:scme:2.1.0"
+    compileOnly "maven.modrinth:scme:3.0.0"
     // Or from local libs/:
-    // compileOnly "com.eldodoron.scme:scme:2.1.0"
+    // compileOnly "com.eldodoron.scme:scme:3.0.0"
 }
 ```
 
@@ -68,7 +68,7 @@ dependencies {
 [[dependencies.your_mod_id]]
     modId="scme"
     type="optional"
-    versionRange="[2.1.0,)"
+    versionRange="[3.0.0,)"
     ordering="AFTER"
     side="BOTH"
 ```

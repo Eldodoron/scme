@@ -30,6 +30,10 @@ public final class ScmeKubeBindings {
     private ScmeKubeBindings() {
     }
 
+    public String getApiVersion() {
+        return ScmeApi.API_VERSION;
+    }
+
     // Builders
     public ArenaZoneBuilder arenaBuilder(String id, ResourceLocation dimensionId, int centerChunkX, int centerChunkZ) {
         return ScmeApi.arenaBuilder(id, dimensionId, centerChunkX, centerChunkZ);

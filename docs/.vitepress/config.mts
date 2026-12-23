@@ -60,7 +60,7 @@ export default withMermaid(
 
       footer: {
         message: 'Released under the MIT License.',
-        copyright: 'Spatial Chunk Management Engine (SCME) — Minecraft 1.21.1 NeoForge'
+        copyright: 'Spatial Chunk Management Engine (SCME) — API 1.0.0 · Minecraft 1.21.1 NeoForge'
       }
     }
   })
