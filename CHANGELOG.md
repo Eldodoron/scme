@@ -1,5 +1,7 @@
 ## [3.0.0]
 
+This update moves SCME out of beta and opens it up for modpacks, servers, and other mods to build on. You can now add or adjust structures, fixed-coordinate zones, and boss tags with datapack JSON files that reload live with `/reload`, or connect custom rules and events through optional KubeJS 7.2 support (no extra addon needed). Mod developers also get a stable Java API (1.0.0) for registering zones, tying zones to roaming entities, reading active lock state on the client, and resizing or updating borders while players are inside. Alongside the new official mod icon, broader NeoForge 1.21.1 version compatibility, and a full wiki at https://eldodoron.github.io/scme/, this release keeps Cloth Config overrides sparse so untouched pack defaults update properly and fixes a batch of bugs caught during live testing.
+
 __**Added**__
 • __**Public Java API 1.0.0**__ (`com.eldodoron.scme.api.*`, `ScmeApi.API_VERSION`): Added `ArenaView` (JavaBean getters implemented by `ArenaZone`), `ArenaVisuals` (`Optional` per-field style, color, and alpha overrides with `Codec`), `ArenaZoneBuilder`, `StructureProfileSpec` (`Codec`), `BoundArenaSpec` (`Codec`), `ArenaContext`, `BossStateProvider` (`NOT_MATCHED`, `DORMANT`, `ACTIVE`, `DEFEATED`), `ShrinkPolicy` (`PULL_INWARD`, `GRACE_BOUNDARY`, `RELEASE_OUTSIDE`), `AnchorMode` (`FIXED_AT_BIND`, `RECENTER_ON_THRESHOLD`), and `ReleaseReason`.
 • __**Registration Lifecycles**__: Separated `ScmeApi` registrations into JVM/mod-lifetime (`registerModStructureProfile`, `registerModDefaultMode`, `registerBossStateProvider`, `registerDynamicProvider` with priority ordering, `registerModArena`), reload-scoped (`applyReloadData`, `fireReloadEventAndApply`, `clearReloadData`), and world/runtime-scoped (`registerArena`, `unregisterArena`, cleared on `ServerStoppedEvent`).
@@ -33,6 +35,8 @@ __**Fixed**__
 • __**KubeJS Documentation**__: Replaced static `Text.<color>(...)` calls in `docs/wiki/kubejs.md` with `Component.literal(...)` to avoid `NoSuchMethodError` on NeoForge 1.21.1 Mojmap.
 
 ## [2.1.0-beta.2-prev]
+
+This update focuses on keeping SCME quiet and smooth during everyday play. By default, SCME now activates only during active boss fights instead of every time you step into a structure, and chat messages, HUD badges, and developer commands stay turned off unless you enable them. Players can also dismiss or restore a specific structure instance in one world without affecting other worlds or other copies of that structure. Chunks now transition in and out smoothly around zone edges, borders and fog play better with Iris shaders, Distant Horizons, and Atmospherics, and several multiplayer tracking and crash bugs have been fixed.
 
 __**Added**__
 • __**Per-World Arena Dismissal**__: Added `DismissedArenaEntry`, `DismissedArenasSavedData` (`saves/<world>/data/scme_dismissed_arenas.dat`, capped at 256 entries per player), `PlayerDismissedArenas`, `S2CDismissedArenasSyncPayload`, and `C2SDismissedArenaActionPayload` with in-world dismiss/restore controls in `ClothConfigIntegration` and `NativeFallbackConfigScreen`.
