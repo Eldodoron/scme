@@ -1,7 +1,7 @@
-package com.eldodoron.Scme.client.shader;
+package com.eldodoron.scme.client.shader;
 
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.core.ArenaZone;
 import com.mojang.blaze3d.shaders.AbstractUniform;
 import net.minecraft.client.renderer.ShaderInstance;
 

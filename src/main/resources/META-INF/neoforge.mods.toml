@@ -1,15 +1,17 @@
 modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
+issueTrackerURL="https://github.com/Eldodoron/scme/issues"
 
 [[mods]]
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
+displayURL="https://eldodoron.github.io/scme/"
 authors="eldodoron"
-#logoFile="icon.png"
+logoFile="icon.png"
 description='''
-Spatial Chunk Management Engine (SCME). Spatially manages and confines server chunk loading, simulation distance, and client rendering grids to structure and arena boundaries, eliminating chunk thrashing, worldgen lag spikes, and mesh rebuilds while providing full edge-to-edge arena visibility at a fraction of the render distance.
+Spatial Chunk Management Engine (SCME). Pins server chunk loading, simulation distance, entity tracking, and client terrain mesh grids to boss arenas and structure bounds, preventing mid-fight chunk load/unload churn and mesh rebuilds while keeping the full arena visible at lower render distances.
 '''
 
 [[mixins]]
@@ -18,7 +20,7 @@ config="${mod_id}.mixins.json"
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"
-    versionRange="[${neo_version},)"
+    versionRange="[21.1.0,)"
     ordering="NONE"
     side="BOTH"
 

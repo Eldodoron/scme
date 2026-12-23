@@ -1,18 +1,28 @@
-package com.eldodoron.Scme.core;
+package com.eldodoron.scme.core;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.config.ScmeConfig;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.config.ScmeConfig;
 import net.minecraft.world.entity.LivingEntity;
 
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Defines global and per-target (per-area / per-mod / per-entity) activation modes
  * for Spatial Chunk Management Engine (SCME).
+ * <p>
+ * Enforces 4-layer data precedence (lowest to highest):
+ * <ol>
+ *     <li>Built-in default area modes</li>
+ *     <li>Mod API default modes (JVM-lifetime, thread-safe)</li>
+ *     <li>Reload-scoped default modes (Datapack JSON + {@code ScmeReloadEvent} / KubeJS)</li>
+ *     <li>Sparse user overrides (TOML {@code per_target_mode_rules} and runtime overrides)</li>
+ * </ol>
  */
 public final class ArenaActivationMode {
 
@@ -52,7 +62,7 @@ public final class ArenaActivationMode {
             if (raw == null || raw.isBlank()) {
                 return fallback;
             }
-            String clean = raw.trim().toLowerCase(Locale.ROOT);
+            String clean = raw.trim().toLowerCase(Locale.ROOT).replace('-', '_').replaceAll("\\s+", "_");
             return switch (clean) {
                 case "boss_only", "boss", "bossonly" -> BOSS_ONLY;
                 case "always_on_enter", "always", "enter", "area" -> ALWAYS_ON_ENTER;
@@ -80,6 +90,8 @@ public final class ArenaActivationMode {
     );
 
     private static volatile Mode runtimeGlobalModeOverride = null;
+
+    /** Layer 1: Built-in default area modes. */
     private static final Map<String, Mode> DEFAULT_AREA_MODES = Map.of(
             "twilightforest:hollow_tree", Mode.DISABLED,
             "block_factorys_bosses:sandworm_nest", Mode.BOSS_ONLY,
@@ -88,6 +100,20 @@ public final class ArenaActivationMode {
             "block_factorys_bosses:yeti_hideout", Mode.BOSS_ONLY,
             "block_factorys_bosses:kraken_ship", Mode.BOSS_ONLY
     );
+
+    /** Layer 2: Mod API default modes (JVM-lifetime, thread-safe). */
+    private static final Map<String, Mode> MOD_AREA_MODES = new ConcurrentHashMap<>();
+    private static final Map<String, Mode> MOD_MOD_MODES = new ConcurrentHashMap<>();
+
+    /** Layer 3: Reload-scoped default modes (Datapack JSON + ScmeReloadEvent / KubeJS). */
+    private static volatile Map<String, Mode> reloadAreaModes = Map.of();
+    private static volatile Map<String, Mode> reloadModModes = Map.of();
+
+    /** Layer 4: Sparse user overrides (Optional.empty() represents explicit follow_global / removal). */
+    private static final Map<String, Optional<Mode>> USER_AREA_OVERRIDES = new HashMap<>();
+    private static final Map<String, Optional<Mode>> USER_MOD_OVERRIDES = new HashMap<>();
+    private static final Set<String> USER_DISABLED_ENTITIES = new HashSet<>();
+
     private record RulesSnapshot(
             Map<String, Mode> areaModes,
             Map<String, Mode> modModes,
@@ -136,17 +162,142 @@ public final class ArenaActivationMode {
         return null;
     }
 
+    /**
+     * Returns the layered default mode (Reload -> Mod API -> Built-in) for an area/structure,
+     * excluding sparse user overrides.
+     */
     public static Mode getDefaultAreaMode(String areaOrStructureId) {
         if (areaOrStructureId == null || areaOrStructureId.isBlank()) {
             return null;
         }
         String clean = areaOrStructureId.trim().toLowerCase(Locale.ROOT);
-        Mode m = DEFAULT_AREA_MODES.get(clean);
-        if (m != null) {
-            return m;
-        }
         String alias = getModOrStructureAlias(clean);
-        return alias != null ? DEFAULT_AREA_MODES.get(alias) : null;
+
+        Mode m = reloadAreaModes.get(clean);
+        if (m == null && alias != null) m = reloadAreaModes.get(alias);
+        if (m != null) return m;
+
+        m = MOD_AREA_MODES.get(clean);
+        if (m == null && alias != null) m = MOD_AREA_MODES.get(alias);
+        if (m != null) return m;
+
+        m = DEFAULT_AREA_MODES.get(clean);
+        if (m == null && alias != null) m = DEFAULT_AREA_MODES.get(alias);
+        return m;
+    }
+
+    /**
+     * Layer 2 (JVM / Mod-lifetime): Registers a default activation mode for a target
+     * ({@code mod:<ns>}, {@code area:<id>}, or bare structure/area ID).
+     */
+    public static void registerModDefaultMode(String targetId, Mode mode) {
+        if (targetId == null || targetId.isBlank()) {
+            return;
+        }
+        String clean = targetId.trim().toLowerCase(Locale.ROOT);
+        if (clean.startsWith("mod:")) {
+            registerModDefaultModMode(clean.substring("mod:".length()).trim(), mode);
+        } else {
+            String areaKey = clean.startsWith("area:") ? clean.substring("area:".length()).trim() : clean;
+            registerModDefaultAreaMode(areaKey, mode);
+        }
+    }
+
+    public static void registerModDefaultAreaMode(String areaOrStructureId, Mode mode) {
+        if (areaOrStructureId == null || areaOrStructureId.isBlank()) {
+            return;
+        }
+        String key = areaOrStructureId.trim().toLowerCase(Locale.ROOT);
+        String alias = getModOrStructureAlias(key);
+        if (mode == null) {
+            MOD_AREA_MODES.remove(key);
+            if (alias != null) MOD_AREA_MODES.remove(alias);
+        } else {
+            MOD_AREA_MODES.put(key, mode);
+            if (alias != null) MOD_AREA_MODES.put(alias, mode);
+        }
+        synchronized (RULES_LOAD_LOCK) {
+            rebuildSnapshotLocked();
+        }
+        ArenaDetector.bumpConfigVersion();
+    }
+
+    public static void registerModDefaultModMode(String modNamespace, Mode mode) {
+        if (modNamespace == null || modNamespace.isBlank()) {
+            return;
+        }
+        String key = modNamespace.trim().toLowerCase(Locale.ROOT);
+        if (mode == null) {
+            MOD_MOD_MODES.remove(key);
+        } else {
+            MOD_MOD_MODES.put(key, mode);
+        }
+        synchronized (RULES_LOAD_LOCK) {
+            rebuildSnapshotLocked();
+        }
+        ArenaDetector.bumpConfigVersion();
+    }
+
+    public static void clearModDefaultModes() {
+        MOD_AREA_MODES.clear();
+        MOD_MOD_MODES.clear();
+        synchronized (RULES_LOAD_LOCK) {
+            rebuildSnapshotLocked();
+        }
+        ArenaDetector.bumpConfigVersion();
+    }
+
+    /**
+     * Layer 3 (Reload-scoped): Atomically replaces reload-scoped default area & mod modes
+     * without overwriting Mod API defaults or sparse user overrides.
+     */
+    public static void replaceReloadModes(Map<String, Mode> areaModes, Map<String, Mode> modModes) {
+        Map<String, Mode> nextAreas = new HashMap<>();
+        if (areaModes != null) {
+            for (Map.Entry<String, Mode> e : areaModes.entrySet()) {
+                if (e.getKey() == null || e.getKey().isBlank() || e.getValue() == null) continue;
+                String key = e.getKey().trim().toLowerCase(Locale.ROOT);
+                nextAreas.put(key, e.getValue());
+                String alias = getModOrStructureAlias(key);
+                if (alias != null) nextAreas.put(alias, e.getValue());
+            }
+        }
+        Map<String, Mode> nextMods = new HashMap<>();
+        if (modModes != null) {
+            for (Map.Entry<String, Mode> e : modModes.entrySet()) {
+                if (e.getKey() == null || e.getKey().isBlank() || e.getValue() == null) continue;
+                nextMods.put(e.getKey().trim().toLowerCase(Locale.ROOT), e.getValue());
+            }
+        }
+        reloadAreaModes = nextAreas.isEmpty() ? Map.of() : Map.copyOf(nextAreas);
+        reloadModModes = nextMods.isEmpty() ? Map.of() : Map.copyOf(nextMods);
+        synchronized (RULES_LOAD_LOCK) {
+            rebuildSnapshotLocked();
+        }
+        ArenaDetector.bumpConfigVersion();
+    }
+
+    public static void clearReloadModes() {
+        reloadAreaModes = Map.of();
+        reloadModModes = Map.of();
+        synchronized (RULES_LOAD_LOCK) {
+            rebuildSnapshotLocked();
+        }
+        ArenaDetector.bumpConfigVersion();
+    }
+
+    /**
+     * Returns an unmodifiable snapshot of reload-scoped default area/structure activation modes.
+     */
+    public static Map<String, Mode> getReloadAreaModesSnapshot() {
+        return reloadAreaModes;
+    }
+
+    /**
+     * Returns an unmodifiable snapshot of reload-scoped default mod activation modes.
+     */
+    public static Map<String, Mode> getReloadModModesSnapshot() {
+        return reloadModModes;
     }
 
     public static void reloadFromConfig() {
@@ -171,11 +322,12 @@ public final class ArenaActivationMode {
     private static void loadRulesIntoSnapshot() {
         try {
             if (!ScmeConfig.COMMON_SPEC.isLoaded()) {
+                rebuildSnapshotLocked();
                 return;
             }
-            Map<String, Mode> stagedAreaModes = new HashMap<>(DEFAULT_AREA_MODES);
-            Map<String, Mode> stagedModModes = new HashMap<>();
-            Set<String> stagedDisabledEntities = new HashSet<>();
+            USER_AREA_OVERRIDES.clear();
+            USER_MOD_OVERRIDES.clear();
+            USER_DISABLED_ENTITIES.clear();
 
             java.util.List<? extends String> rawRules = ScmeConfig.PER_TARGET_MODE_RULES.get();
             if (rawRules == null) {
@@ -194,63 +346,83 @@ public final class ArenaActivationMode {
                     if (entityKey.isEmpty()) continue;
                     Mode mode = Mode.fromString(val, Mode.BOSS_ONLY);
                     if (mode == Mode.DISABLED) {
-                        stagedDisabledEntities.add(entityKey);
+                        USER_DISABLED_ENTITIES.add(entityKey);
                         String alias = getModOrStructureAlias(entityKey);
-                        if (alias != null) stagedDisabledEntities.add(alias);
+                        if (alias != null) USER_DISABLED_ENTITIES.add(alias);
                     } else {
-                        stagedDisabledEntities.remove(entityKey);
+                        USER_DISABLED_ENTITIES.remove(entityKey);
                         String alias = getModOrStructureAlias(entityKey);
-                        if (alias != null) stagedDisabledEntities.remove(alias);
+                        if (alias != null) USER_DISABLED_ENTITIES.remove(alias);
                     }
                 } else if (key.startsWith("mod:")) {
                     String modId = key.substring("mod:".length()).trim();
                     if (modId.isEmpty()) continue;
-                    if (val.equals("follow_global") || val.equals("default")) {
-                        stagedModModes.remove(modId);
-                        String alias = getModOrStructureAlias(modId);
-                        if (alias != null) stagedModModes.remove(alias);
-                    } else {
-                        Mode mode = Mode.fromString(val, Mode.ALWAYS_ON_ENTER);
-                        stagedModModes.put(modId, mode);
-                        String alias = getModOrStructureAlias(modId);
-                        if (alias != null) stagedModModes.put(alias, mode);
-                    }
+                    Optional<Mode> opt = (val.equals("follow_global") || val.equals("default"))
+                            ? Optional.empty()
+                            : Optional.of(Mode.fromString(val, Mode.ALWAYS_ON_ENTER));
+                    USER_MOD_OVERRIDES.put(modId, opt);
+                    String alias = getModOrStructureAlias(modId);
+                    if (alias != null) USER_MOD_OVERRIDES.put(alias, opt);
                 } else if (key.startsWith("area:")) {
                     String areaId = key.substring("area:".length()).trim();
                     if (areaId.isEmpty()) continue;
-                    if (val.equals("follow_global") || val.equals("default")) {
-                        stagedAreaModes.remove(areaId);
-                        String alias = getModOrStructureAlias(areaId);
-                        if (alias != null) stagedAreaModes.remove(alias);
-                    } else {
-                        Mode mode = Mode.fromString(val, Mode.ALWAYS_ON_ENTER);
-                        stagedAreaModes.put(areaId, mode);
-                        String alias = getModOrStructureAlias(areaId);
-                        if (alias != null) stagedAreaModes.put(alias, mode);
-                    }
+                    Optional<Mode> opt = (val.equals("follow_global") || val.equals("default"))
+                            ? Optional.empty()
+                            : Optional.of(Mode.fromString(val, Mode.ALWAYS_ON_ENTER));
+                    USER_AREA_OVERRIDES.put(areaId, opt);
+                    String alias = getModOrStructureAlias(areaId);
+                    if (alias != null) USER_AREA_OVERRIDES.put(alias, opt);
                 } else {
-                    if (val.equals("follow_global") || val.equals("default")) {
-                        stagedAreaModes.remove(key);
-                        String alias = getModOrStructureAlias(key);
-                        if (alias != null) stagedAreaModes.remove(alias);
-                    } else {
-                        Mode mode = Mode.fromString(val, Mode.ALWAYS_ON_ENTER);
-                        stagedAreaModes.put(key, mode);
-                        String alias = getModOrStructureAlias(key);
-                        if (alias != null) stagedAreaModes.put(alias, mode);
-                    }
+                    Optional<Mode> opt = (val.equals("follow_global") || val.equals("default"))
+                            ? Optional.empty()
+                            : Optional.of(Mode.fromString(val, Mode.ALWAYS_ON_ENTER));
+                    USER_AREA_OVERRIDES.put(key, opt);
+                    String alias = getModOrStructureAlias(key);
+                    if (alias != null) USER_AREA_OVERRIDES.put(alias, opt);
                 }
             }
 
-            rulesSnapshot = new RulesSnapshot(
-                    Map.copyOf(stagedAreaModes),
-                    Map.copyOf(stagedModModes),
-                    Set.copyOf(stagedDisabledEntities)
-            );
+            rebuildSnapshotLocked();
             rulesLoaded = true;
         } catch (Exception e) {
             Scme.LOGGER.warn("Failed to parse per_target_mode_rules from config", e);
         }
+    }
+
+    private static void rebuildSnapshotLocked() {
+        // Layer 1: Built-in defaults
+        Map<String, Mode> stagedAreaModes = new HashMap<>(DEFAULT_AREA_MODES);
+        Map<String, Mode> stagedModModes = new HashMap<>();
+
+        // Layer 2: Mod API defaults
+        stagedAreaModes.putAll(MOD_AREA_MODES);
+        stagedModModes.putAll(MOD_MOD_MODES);
+
+        // Layer 3: Reload-scoped defaults (Datapack JSON + ScmeReloadEvent / KubeJS)
+        stagedAreaModes.putAll(reloadAreaModes);
+        stagedModModes.putAll(reloadModModes);
+
+        // Layer 4: Sparse user overrides (always win, including explicit DISABLED or follow_global)
+        for (Map.Entry<String, Optional<Mode>> entry : USER_AREA_OVERRIDES.entrySet()) {
+            if (entry.getValue().isPresent()) {
+                stagedAreaModes.put(entry.getKey(), entry.getValue().get());
+            } else {
+                stagedAreaModes.remove(entry.getKey());
+            }
+        }
+        for (Map.Entry<String, Optional<Mode>> entry : USER_MOD_OVERRIDES.entrySet()) {
+            if (entry.getValue().isPresent()) {
+                stagedModModes.put(entry.getKey(), entry.getValue().get());
+            } else {
+                stagedModModes.remove(entry.getKey());
+            }
+        }
+
+        rulesSnapshot = new RulesSnapshot(
+                Map.copyOf(stagedAreaModes),
+                Map.copyOf(stagedModModes),
+                Set.copyOf(USER_DISABLED_ENTITIES)
+        );
     }
 
     public static Mode getGlobalMode() {
@@ -271,10 +443,13 @@ public final class ArenaActivationMode {
     public static void resetRuntimeOverrides() {
         synchronized (RULES_LOAD_LOCK) {
             runtimeGlobalModeOverride = null;
+            USER_AREA_OVERRIDES.clear();
+            USER_MOD_OVERRIDES.clear();
+            USER_DISABLED_ENTITIES.clear();
             if (ScmeConfig.COMMON_SPEC.isLoaded()) {
                 loadRulesIntoSnapshot();
             } else {
-                rulesSnapshot = RulesSnapshot.DEFAULTS;
+                rebuildSnapshotLocked();
                 rulesLoaded = false;
             }
         }
@@ -289,16 +464,12 @@ public final class ArenaActivationMode {
             ensureRulesLoaded();
             String key = areaOrStructureId.trim().toLowerCase(Locale.ROOT);
             String alias = getModOrStructureAlias(key);
-            RulesSnapshot current = rulesSnapshot;
-            Map<String, Mode> updated = new HashMap<>(current.areaModes());
-            if (mode == null) {
-                updated.remove(key);
-                if (alias != null) updated.remove(alias);
-            } else {
-                updated.put(key, mode);
-                if (alias != null) updated.put(alias, mode);
+            Optional<Mode> opt = Optional.ofNullable(mode);
+            USER_AREA_OVERRIDES.put(key, opt);
+            if (alias != null) {
+                USER_AREA_OVERRIDES.put(alias, opt);
             }
-            rulesSnapshot = new RulesSnapshot(Map.copyOf(updated), current.modModes(), current.disabledEntities());
+            rebuildSnapshotLocked();
         }
         ArenaDetector.bumpConfigVersion();
     }
@@ -311,16 +482,12 @@ public final class ArenaActivationMode {
             ensureRulesLoaded();
             String key = modId.trim().toLowerCase(Locale.ROOT);
             String alias = getModOrStructureAlias(key);
-            RulesSnapshot current = rulesSnapshot;
-            Map<String, Mode> updated = new HashMap<>(current.modModes());
-            if (mode == null) {
-                updated.remove(key);
-                if (alias != null) updated.remove(alias);
-            } else {
-                updated.put(key, mode);
-                if (alias != null) updated.put(alias, mode);
+            Optional<Mode> opt = Optional.ofNullable(mode);
+            USER_MOD_OVERRIDES.put(key, opt);
+            if (alias != null) {
+                USER_MOD_OVERRIDES.put(alias, opt);
             }
-            rulesSnapshot = new RulesSnapshot(current.areaModes(), Map.copyOf(updated), current.disabledEntities());
+            rebuildSnapshotLocked();
         }
         ArenaDetector.bumpConfigVersion();
     }
@@ -333,20 +500,18 @@ public final class ArenaActivationMode {
             ensureRulesLoaded();
             String key = entityId.trim().toLowerCase(Locale.ROOT);
             String alias = getModOrStructureAlias(key);
-            RulesSnapshot current = rulesSnapshot;
-            Set<String> updated = new HashSet<>(current.disabledEntities());
             if (enabled) {
-                updated.remove(key);
+                USER_DISABLED_ENTITIES.remove(key);
                 if (alias != null) {
-                    updated.remove(alias);
+                    USER_DISABLED_ENTITIES.remove(alias);
                 }
             } else {
-                updated.add(key);
+                USER_DISABLED_ENTITIES.add(key);
                 if (alias != null) {
-                    updated.add(alias);
+                    USER_DISABLED_ENTITIES.add(alias);
                 }
             }
-            rulesSnapshot = new RulesSnapshot(current.areaModes(), current.modModes(), Set.copyOf(updated));
+            rebuildSnapshotLocked();
         }
         ArenaDetector.bumpConfigVersion();
     }
@@ -408,23 +573,18 @@ public final class ArenaActivationMode {
             return true;
         }
 
-        // Strip package qualifiers if a fully-qualified class name was passed
         String simpleClass = lowerClass;
         int lastDot = simpleClass.lastIndexOf('.');
         if (lastDot >= 0) {
             simpleClass = simpleClass.substring(lastDot + 1);
         }
 
-        // Extract ID path (without namespace) to avoid matching namespace names like "block_factorys_bosses"
         String idPath = lowerId;
         int colon = idPath.indexOf(':');
         if (colon >= 0) {
             idPath = idPath.substring(colon + 1);
         }
 
-        // Explicitly exclude non-boss summons, minions, decorative props, projectiles, and appendages
-        // IMPORTANT: Exclude non-boss guards (e.g. FlamingSkeletonGuardFireballEntity) WITHOUT rejecting guardians
-        // (ChaosGuardian, DraconicGuardian, EnderGuardianEntity, ElderGuardian).
         boolean isNonBossGuard = (simpleClass.contains("guard") && !simpleClass.contains("guardian"))
                 || idPath.equals("guard") || idPath.startsWith("guard_")
                 || idPath.endsWith("_guard") || idPath.contains("_guard_");
@@ -521,7 +681,6 @@ public final class ArenaActivationMode {
         String structNs = colon >= 0 ? lowerStruct.substring(0, colon) : "minecraft";
         String structPath = colon >= 0 ? lowerStruct.substring(colon + 1) : lowerStruct;
 
-        // Themed keyword pairings
         if (structPath.contains("sandworm")) {
             return entityPath.contains("sandworm") || simpleClass.contains("sandworm");
         }
@@ -614,7 +773,6 @@ public final class ArenaActivationMode {
             return entityPath.contains("guardian") || simpleClass.contains("guardian");
         }
 
-        // Mod isolation: Bosses from completely different mod namespaces cannot claim each other's structures
         if (!structNs.equals("minecraft") && !entityNs.equals("minecraft")) {
             if (!structNs.equals(entityNs)) {
                 return false;

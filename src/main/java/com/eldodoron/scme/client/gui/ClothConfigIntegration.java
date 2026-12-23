@@ -1,17 +1,17 @@
-package com.eldodoron.Scme.client.gui;
+package com.eldodoron.scme.client.gui;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.config.ConfigPersistenceManager;
-import com.eldodoron.Scme.config.ScmeConfig;
-import com.eldodoron.Scme.core.ArenaActivationMode;
-import com.eldodoron.Scme.core.ArenaBorderStyle;
-import com.eldodoron.Scme.core.ArenaDetector;
-import com.eldodoron.Scme.core.ArenaShape;
-import com.eldodoron.Scme.core.ArenaZone;
-import com.eldodoron.Scme.core.DismissedArenaEntry;
-import com.eldodoron.Scme.core.StructureArenaProfiles;
-import com.eldodoron.Scme.network.C2SDismissedArenaActionPayload;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.config.ConfigPersistenceManager;
+import com.eldodoron.scme.config.ScmeConfig;
+import com.eldodoron.scme.core.ArenaActivationMode;
+import com.eldodoron.scme.core.ArenaBorderStyle;
+import com.eldodoron.scme.core.ArenaDetector;
+import com.eldodoron.scme.core.ArenaShape;
+import com.eldodoron.scme.core.ArenaZone;
+import com.eldodoron.scme.core.DismissedArenaEntry;
+import com.eldodoron.scme.core.StructureArenaProfiles;
+import com.eldodoron.scme.network.C2SDismissedArenaActionPayload;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigCategory;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
@@ -149,25 +149,25 @@ public final class ClothConfigIntegration {
             this.friendlyName = friendlyName;
             this.modNamespace = structureId.contains(":") ? structureId.substring(0, structureId.indexOf(':')) : "minecraft";
             StructureArenaProfiles.Profile existing = StructureArenaProfiles.getProfile(structureId);
-            StructureArenaProfiles.Profile builtIn = StructureArenaProfiles.getBuiltInProfile(structureId);
-            this.baseProfile = existing != null ? existing : (builtIn != null ? builtIn : new StructureArenaProfiles.Profile(
+            StructureArenaProfiles.Profile defaultProf = StructureArenaProfiles.getDefaultProfile(structureId);
+            this.baseProfile = existing != null ? existing : (defaultProf != null ? defaultProf : new StructureArenaProfiles.Profile(
                     structureId, friendlyName, defaultShape, 2, 16, 0, 16, 20, 0, 0
             ));
-            this.defaultShape = builtIn != null ? builtIn.preferredShape() : defaultShape;
-            this.defaultSizeX = builtIn != null ? builtIn.customChunkRadiusX() : 0;
-            this.defaultSizeZ = builtIn != null ? builtIn.customChunkRadiusZ() : 0;
-            this.defaultLeaveChunks = builtIn != null
-                    ? Math.clamp((int) Math.round(builtIn.horizontalExitBufferBlocks() / (double) BLOCKS_PER_CHUNK), 1, 8)
+            this.defaultShape = defaultProf != null ? defaultProf.preferredShape() : defaultShape;
+            this.defaultSizeX = defaultProf != null ? defaultProf.customChunkRadiusX() : 0;
+            this.defaultSizeZ = defaultProf != null ? defaultProf.customChunkRadiusZ() : 0;
+            this.defaultLeaveChunks = defaultProf != null
+                    ? Math.clamp((int) Math.round(defaultProf.horizontalExitBufferBlocks() / (double) BLOCKS_PER_CHUNK), 1, 8)
                     : Math.clamp((int) Math.round(this.baseProfile.horizontalExitBufferBlocks() / (double) BLOCKS_PER_CHUNK), 1, 8);
-            this.defaultSkyHeadroom = builtIn != null
-                    ? Math.clamp(builtIn.extraSkyHeadroomBlocks(), 0, 128)
+            this.defaultSkyHeadroom = defaultProf != null
+                    ? Math.clamp(defaultProf.extraSkyHeadroomBlocks(), 0, 128)
                     : Math.clamp(this.baseProfile.extraSkyHeadroomBlocks(), 0, 128);
-            this.defaultVerticalExitBuffer = builtIn != null
-                    ? Math.clamp(builtIn.verticalExitBufferBlocks(), 4, 64)
+            this.defaultVerticalExitBuffer = defaultProf != null
+                    ? Math.clamp(defaultProf.verticalExitBufferBlocks(), 4, 64)
                     : Math.clamp(this.baseProfile.verticalExitBufferBlocks(), 4, 64);
-            this.defaultBorderStyle = builtIn != null ? builtIn.borderStyle() : ArenaBorderStyle.DEFAULT;
-            this.defaultBorderColor = builtIn != null ? builtIn.borderColor() : 0;
-            this.defaultBorderAlpha = builtIn != null ? builtIn.borderAlpha() : 0.80f;
+            this.defaultBorderStyle = defaultProf != null ? defaultProf.borderStyle() : ArenaBorderStyle.DEFAULT;
+            this.defaultBorderColor = defaultProf != null && defaultProf.borderColor() >= 0 ? defaultProf.borderColor() : 0;
+            this.defaultBorderAlpha = defaultProf != null && defaultProf.borderAlpha() >= 0.0f ? defaultProf.borderAlpha() : 0.80f;
 
             ArenaActivationMode.Mode defaultAreaMode = ArenaActivationMode.getDefaultAreaMode(structureId);
             if (defaultAreaMode == null) {
@@ -190,8 +190,8 @@ public final class ClothConfigIntegration {
             this.skyHeadroomBlocks = Math.clamp(this.baseProfile.extraSkyHeadroomBlocks(), 0, 128);
             this.verticalExitBufferBlocks = Math.clamp(this.baseProfile.verticalExitBufferBlocks(), 4, 64);
             this.borderStyle = this.baseProfile.borderStyle() != null ? this.baseProfile.borderStyle() : this.defaultBorderStyle;
-            this.borderColor = this.baseProfile.borderColor() != 0 ? this.baseProfile.borderColor() : this.defaultBorderColor;
-            this.borderAlpha = this.baseProfile.borderAlpha() > 0.05f ? this.baseProfile.borderAlpha() : this.defaultBorderAlpha;
+            this.borderColor = this.baseProfile.borderColor() >= 0 ? this.baseProfile.borderColor() : this.defaultBorderColor;
+            this.borderAlpha = this.baseProfile.borderAlpha() >= 0.0f ? this.baseProfile.borderAlpha() : this.defaultBorderAlpha;
         }
 
         public boolean hasProfileChanges() {
@@ -204,8 +204,8 @@ public final class ClothConfigIntegration {
             int effectiveSky = Math.clamp(skyHeadroomBlocks, 0, 128);
             int effectiveVExit = Math.clamp(verticalExitBufferBlocks, 4, 64);
             ArenaBorderStyle baseStyle = baseProfile.borderStyle() != null ? baseProfile.borderStyle() : defaultBorderStyle;
-            int baseColor = baseProfile.borderColor() != 0 ? baseProfile.borderColor() : defaultBorderColor;
-            float baseAlpha = baseProfile.borderAlpha() > 0.05f ? baseProfile.borderAlpha() : defaultBorderAlpha;
+            int baseColor = baseProfile.borderColor() >= 0 ? baseProfile.borderColor() : defaultBorderColor;
+            float baseAlpha = baseProfile.borderAlpha() >= 0.0f ? baseProfile.borderAlpha() : defaultBorderAlpha;
 
             return dirty
                     || shape != baseProfile.preferredShape()
@@ -237,7 +237,7 @@ public final class ClothConfigIntegration {
                     : baseProfile.horizontalExitBufferBlocks();
             int effectiveSky = Math.clamp(skyHeadroomBlocks, 0, 128);
             int effectiveVExit = Math.clamp(verticalExitBufferBlocks, 4, 64);
-            StructureArenaProfiles.Profile builtIn = StructureArenaProfiles.getBuiltInProfile(structureId);
+            StructureArenaProfiles.Profile defaultProf = StructureArenaProfiles.getDefaultProfile(structureId);
             int effectiveVEnter = baseProfile.verticalEnterPaddingBlocks();
 
             StructureArenaProfiles.Profile updated = new StructureArenaProfiles.Profile(
@@ -255,16 +255,16 @@ public final class ClothConfigIntegration {
                     borderColor,
                     borderAlpha
             );
-            if (builtIn != null
-                    && shape == builtIn.preferredShape()
-                    && effectiveRx == builtIn.customChunkRadiusX()
-                    && effectiveRz == builtIn.customChunkRadiusZ()
-                    && (exitBlocks == builtIn.horizontalExitBufferBlocks() || Math.clamp(leaveDistanceChunks, 1, 8) == defaultLeaveChunks)
-                    && effectiveSky == builtIn.extraSkyHeadroomBlocks()
-                    && effectiveVExit == builtIn.verticalExitBufferBlocks()
-                    && borderStyle == builtIn.borderStyle()
-                    && borderColor == builtIn.borderColor()
-                    && Math.abs(borderAlpha - builtIn.borderAlpha()) <= 0.01f) {
+            if (defaultProf != null
+                    && shape == defaultProf.preferredShape()
+                    && effectiveRx == defaultProf.customChunkRadiusX()
+                    && effectiveRz == defaultProf.customChunkRadiusZ()
+                    && (exitBlocks == defaultProf.horizontalExitBufferBlocks() || Math.clamp(leaveDistanceChunks, 1, 8) == defaultLeaveChunks)
+                    && effectiveSky == defaultProf.extraSkyHeadroomBlocks()
+                    && effectiveVExit == defaultProf.verticalExitBufferBlocks()
+                    && borderStyle == defaultProf.borderStyle()
+                    && borderColor == defaultProf.borderColor()
+                    && Math.abs(borderAlpha - defaultProf.borderAlpha()) <= 0.01f) {
                 ConfigPersistenceManager.removeStructureProfile(structureId);
             } else {
                 ConfigPersistenceManager.saveStructureProfile(updated);
@@ -760,29 +760,29 @@ public final class ClothConfigIntegration {
                             if (ScmeConfig.COMMON_SPEC.isLoaded()) {
                                 ScmeConfig.HIDE_DISTANT_HORIZONS_LODS_IN_ARENA.set(val);
                                 ConfigPersistenceManager.markTomlDirty();
-                                com.eldodoron.Scme.client.compat.DistantHorizonsCompat.syncState();
+                                com.eldodoron.scme.client.compat.DistantHorizonsCompat.syncState();
                             }
                         });
                     }
                 })
                 .build());
 
-        com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode currentAtmosphericsMode =
-                com.eldodoron.Scme.client.compat.AtmosphericsCompat.getConfiguredFogMode();
+        com.eldodoron.scme.client.compat.AtmosphericsCompat.FogMode currentAtmosphericsMode =
+                com.eldodoron.scme.client.compat.AtmosphericsCompat.getConfiguredFogMode();
         fogSub.add(eb.startEnumSelector(
                         Component.translatable("config.scme.fog.atmospherics_mode"),
-                        com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode.class,
+                        com.eldodoron.scme.client.compat.AtmosphericsCompat.FogMode.class,
                         currentAtmosphericsMode)
-                .setDefaultValue(com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode.ADAPT_TO_ARENA)
-                .setEnumNameProvider(e -> Component.literal(((com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode) e).displayName()))
+                .setDefaultValue(com.eldodoron.scme.client.compat.AtmosphericsCompat.FogMode.ADAPT_TO_ARENA)
+                .setEnumNameProvider(e -> Component.literal(((com.eldodoron.scme.client.compat.AtmosphericsCompat.FogMode) e).displayName()))
                 .setTooltip(
                         Component.translatable("config.scme.fog.atmospherics_mode.tooltip.1"),
                         Component.translatable("config.scme.fog.atmospherics_mode.tooltip.2"),
                         Component.translatable("config.scme.fog.atmospherics_mode.tooltip.3")
                 )
                 .setSaveConsumer(val -> {
-                    com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode next =
-                            val != null ? val : com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode.ADAPT_TO_ARENA;
+                    com.eldodoron.scme.client.compat.AtmosphericsCompat.FogMode next =
+                            val != null ? val : com.eldodoron.scme.client.compat.AtmosphericsCompat.FogMode.ADAPT_TO_ARENA;
                     if (next != currentAtmosphericsMode) {
                         pendingSaveActions.add(() -> {
                             if (ScmeConfig.COMMON_SPEC.isLoaded()) {
@@ -814,7 +814,7 @@ public final class ClothConfigIntegration {
                 .setDefaultValue(ArenaBorderStyle.OFF)
                 .setNameProvider(e -> Component.literal(e.displayName()))
                 .setTooltip(
-                        Component.literal("Authentic barrier icons, honeycomb forcefield grid, plain colored barrier, or light pillars."),
+                        Component.literal("Vanilla world border, barrier icons, honeycomb grid, plain colored barrier, or light pillars."),
                         Component.literal("Renders purely via world geometry in AFTER_WEATHER without altering Minecraft fog.")
                 )
                 .setSaveConsumer(val -> {
@@ -851,7 +851,7 @@ public final class ClothConfigIntegration {
                 .build());
 
         int currentGlobalColor = ScmeConfig.COMMON_SPEC.isLoaded()
-                ? com.eldodoron.Scme.client.border.ArenaBorderColorHelper.parseColor(ScmeConfig.GLOBAL_BORDER_COLOR.get(), 0x3399FF)
+                ? com.eldodoron.scme.client.border.ArenaBorderColorHelper.parseColor(ScmeConfig.GLOBAL_BORDER_COLOR.get(), 0x3399FF)
                 : 0x3399FF;
         borderSub.add(eb.startColorField(
                         Component.translatable("config.scme.borders.global_color"),
@@ -862,7 +862,7 @@ public final class ClothConfigIntegration {
                     if (val != null && (val & 0xFFFFFF) != (currentGlobalColor & 0xFFFFFF)) {
                         pendingSaveActions.add(() -> {
                             if (ScmeConfig.COMMON_SPEC.isLoaded()) {
-                                ScmeConfig.GLOBAL_BORDER_COLOR.set(com.eldodoron.Scme.client.border.ArenaBorderColorHelper.formatHex(val));
+                                ScmeConfig.GLOBAL_BORDER_COLOR.set(com.eldodoron.scme.client.border.ArenaBorderColorHelper.formatHex(val));
                                 ConfigPersistenceManager.markTomlDirty();
                             }
                         });
@@ -1352,6 +1352,38 @@ public final class ClothConfigIntegration {
         addBossEntityToggle(bossesRiseGroup, eb, pendingSaveActions, "block_factorys_bosses:yeti", "Skor, The Yeti (block_factorys_bosses:yeti)");
         addBossEntityToggle(bossesRiseGroup, eb, pendingSaveActions, "block_factorys_bosses:kraken", "Nerakyss, The Kraken (block_factorys_bosses:kraken)");
         advancedTab.addEntry(bossesRiseGroup.build());
+
+        // Dynamic Mod-API, Datapack & KubeJS Structure Profiles (shown dynamically; sparse user overrides only)
+        java.util.Set<String> alreadyListedIds = new java.util.HashSet<>();
+        for (MutableStructureTuning t : structureTunings) {
+            alreadyListedIds.add(t.structureId.toLowerCase(java.util.Locale.ROOT));
+        }
+        java.util.Map<String, StructureArenaProfiles.Profile> dynamicProfiles = new java.util.LinkedHashMap<>();
+        StructureArenaProfiles.getModProfilesSnapshot().forEach((k, v) -> {
+            if (v != null && v.structureId() != null) {
+                String lower = v.structureId().toLowerCase(java.util.Locale.ROOT);
+                if (!alreadyListedIds.contains(lower) && !StructureArenaProfiles.isBuiltIn(lower)) {
+                    dynamicProfiles.put(lower, v);
+                }
+            }
+        });
+        StructureArenaProfiles.getReloadProfilesSnapshot().forEach((k, v) -> {
+            if (v != null && v.structureId() != null) {
+                String lower = v.structureId().toLowerCase(java.util.Locale.ROOT);
+                if (!alreadyListedIds.contains(lower) && !StructureArenaProfiles.isBuiltIn(lower)) {
+                    dynamicProfiles.put(lower, v);
+                }
+            }
+        });
+        if (!dynamicProfiles.isEmpty()) {
+            SubCategoryBuilder dynamicGroup = eb.startSubCategory(Component.literal("Datapack, KubeJS & Mod API Profiles"))
+                    .setExpanded(false)
+                    .setTooltip(Component.literal("Structure profiles dynamically provided by datapacks, KubeJS server scripts, or third-party mods. Untouched entries are never written to user config."));
+            for (StructureArenaProfiles.Profile p : dynamicProfiles.values()) {
+                addStructureToGroup(dynamicGroup, eb, structureTunings, p.structureId(), p.friendlyName(), p.preferredShape());
+            }
+            advancedTab.addEntry(dynamicGroup.build());
+        }
 
         ConfigCategory customTab = builder.getOrCreateCategory(Component.translatable("config.scme.tab.custom_structures"));
 
@@ -1940,7 +1972,7 @@ public final class ClothConfigIntegration {
                 .setEnumNameProvider(e -> Component.literal(((ArenaBorderStyle) e).displayName()))
                 .setTooltip(
                         Component.literal("Follow Global Setting (Default): Uses the global border style setting."),
-                        Component.literal("Barrier: Authentic Minecraft barrier texture wall."),
+                        Component.literal("Barrier: Vanilla Minecraft barrier texture wall."),
                         Component.literal("Hex Shield: Translucent honeycomb forcefield grid."),
                         Component.literal("Plain Colored Barrier: Solid translucent colored forcefield wall without icons or scanlines."),
                         Component.literal("Pillars: Spaced vertical light ribbons."),
@@ -2055,7 +2087,7 @@ public final class ClothConfigIntegration {
                 for (ServerPlayer player : mc.getSingleplayerServer().getPlayerList().getPlayers()) {
                     player.serverLevel().getChunkSource().chunkMap.move(player);
                 }
-                com.eldodoron.Scme.command.ArenaLockCommand.refreshCommandTreeForAll(mc.getSingleplayerServer());
+                com.eldodoron.scme.command.ArenaLockCommand.refreshCommandTreeForAll(mc.getSingleplayerServer());
             });
         }
         if (mc != null && mc.levelRenderer != null) {

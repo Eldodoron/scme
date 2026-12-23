@@ -1,7 +1,7 @@
-package com.eldodoron.Scme.mixin.client.sodium;
+package com.eldodoron.scme.mixin.client.sodium;
 
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.core.ArenaZone;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSection;
 import net.caffeinemc.mods.sodium.client.render.chunk.occlusion.OcclusionCuller;
 import net.caffeinemc.mods.sodium.client.render.viewport.CameraTransform;

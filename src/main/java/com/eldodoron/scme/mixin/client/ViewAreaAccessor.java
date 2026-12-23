@@ -1,4 +1,4 @@
-package com.eldodoron.Scme.mixin.client;
+package com.eldodoron.scme.mixin.client;
 
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;

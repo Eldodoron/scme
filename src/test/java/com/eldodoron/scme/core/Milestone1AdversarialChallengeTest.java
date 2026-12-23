@@ -1,4 +1,4 @@
-package com.eldodoron.Scme.core;
+package com.eldodoron.scme.core;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.DisplayName;

@@ -1,4 +1,4 @@
-package com.eldodoron.Scme.client;
+package com.eldodoron.scme.client;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;

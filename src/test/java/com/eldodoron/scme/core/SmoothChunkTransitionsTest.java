@@ -1,7 +1,7 @@
-package com.eldodoron.Scme.core;
+package com.eldodoron.scme.core;
 
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.config.ScmeConfig;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.config.ScmeConfig;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ChunkTrackingView;

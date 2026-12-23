@@ -1,6 +1,6 @@
-package com.eldodoron.Scme.mixin.server;
+package com.eldodoron.scme.mixin.server;
 
-import com.eldodoron.Scme.Scme;
+import com.eldodoron.scme.Scme;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
 import net.minecraft.core.SectionPos;

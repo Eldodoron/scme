@@ -4,7 +4,7 @@ Use this file to jump directly to the exact file, class, and line range instead 
 
 > **Roadmap & Remaining Work:** When asked what is left to do, what's next, or about planned features, always read [`ROADMAP_AND_IDEAS.md`](./ROADMAP_AND_IDEAS.md) first before summarizing remaining tasks.
 
-> **Important Naming Note:** Java package declarations use `com.eldodoron.Scme.*` (capital `S`), while filesystem paths use `src/main/java/com/eldodoron/scme/...` (lowercase `s`). Resource namespace / Mod ID is `scme`.
+> **Important Naming Note:** Java package declarations use `com.eldodoron.scme.*` (matching the lowercase `src/main/java/com/eldodoron/scme/...` filesystem paths). Resource namespace / Mod ID is `scme`.
 
 ---
 
@@ -24,8 +24,12 @@ Use this file to jump directly to the exact file, class, and line range instead 
 ### Root & Public API
 - **`Scme.java`** (`src/main/java/com/eldodoron/scme/Scme.java`):
   - `@Mod("scme")` entrypoint, registers config (`ScmeConfig.COMMON_SPEC`), network payloads (`ModNetwork`), server tick hook (`ArenaDetector.onServerTick`), and `/scme` commands (`ArenaLockCommand`).
-- **`api/ScmeApi.java`**:
-  - Public programmatic API for other mods to query or register arena locks and structure profiles.
+- **`api/ScmeApi.java` & `api/*` (`ArenaView`, `ArenaZoneBuilder`, `ArenaVisuals`, `StructureProfileSpec`, `BoundArenaSpec`, `BossStateProvider`, `api/event/*`, `api/client/*`)**:
+  - Public Java API v1 for mod registrations, entity-bound arenas, events, live mutations, and client state queries.
+- **`datapack/ScmeDatapackReloadListener.java` & `datapack/ScmeTags.java`**:
+  - Reloadable JSON loaders (`scme_structure_profiles/`, `scme_arenas/`) and `#scme:boss_structures` / `#scme:boss_entities` tag definitions.
+- **`compat/kubejs/*` & `src/main/resources/kubejs.plugins.txt`**:
+  - Optional `compileOnly` KubeJS 7.2 integration (`SCME`, `SCMEClient`, `ScmeEvents`, `ScmeClientEvents`, `KubeArenaView`, `KubeStructureProfileView`).
 
 ### Core Engine (`src/main/java/com/eldodoron/scme/core/`)
 - **`StructureArenaProfiles.java`** — Built-in & custom structure profiles (`Profile` record):
@@ -114,3 +118,15 @@ Use this file to jump directly to the exact file, class, and line range instead 
      - `src/test/java/com/eldodoron/scme/core/Milestone1AdversarialChallengeTest.java`
      - `src/test/java/com/eldodoron/scme/client/border/HexTextureGeneratorTest.java`
    - Run command: `.\gradlew.bat test --console=plain`
+
+---
+
+## 4. API, Datapack, KubeJS 7.2 & Release Invariants
+- **Color & Alpha Sentinels (`StructureArenaProfiles`):** `UNSET_COLOR = -1` and `UNSET_ALPHA = -1.0f` mark unset visual fields (`>= 0` / `>= 0.0f` mean explicitly set) so pure black `#000000` (`0`) and low alphas (`<= 0.05f`) are preserved.
+- **Live `/reload` Datapacks (1.21.1):** Use `AddReloadListenerEvent` (`SimpleJsonResourceReloadListener` + `Codec`) with `OnDatapackSyncEvent` (`S2CSyncDatapackArenasPayload`). Do not use `DataPackRegistryEvent.NewRegistry` for reloadable SCME data (it loads only at world startup).
+- **KubeJS 7.2 (`2101.7.2`):**
+  - Plugin discovery uses `src/main/resources/kubejs.plugins.txt` (with `client` side gating), not `META-INF/services`. Keep KubeJS `compileOnly` and referenced only from `compat/kubejs/`.
+  - Rhino hides bean properties when a record accessor of the same name exists. Return non-record `getX()`/`isX()` views (`KubeArenaView`, `KubeStructureProfileView`) to JS and avoid same-arity overloads.
+  - Custom `KubeEvent` cancel helpers (`cancelUntilExit(Context)`, `cancelWithCooldown(Context, int)`) take a leading Rhino `Context` and return `cancel(cx)` so `EventExit` short-circuits later JS code.
+  - Static `Text.red(...)` / `Text.gold(...)` throw `NoSuchMethodError` on NeoForge 1.21.1 Mojmap; use `Component.literal('§c...§r')` in docs and scripts.
+- **Release Metadata (`neoforge.mods.toml`):** Keep the NeoForge dependency `versionRange="[21.1.0,)"` (not `${neo_version}`), and use the existing pixel-art icon from `Desktop/SCME_Logo/` as `src/main/resources/icon.png`.

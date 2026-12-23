@@ -1,7 +1,7 @@
-package com.eldodoron.Scme.client.compat;
+package com.eldodoron.scme.client.compat;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.client.ClientArenaState;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.client.ClientArenaState;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.interfaces.config.IDhApiConfig;
 import com.seibel.distanthorizons.api.interfaces.config.IDhApiConfigValue;

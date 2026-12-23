@@ -1,7 +1,7 @@
-package com.eldodoron.Scme.mixin.client;
+package com.eldodoron.scme.mixin.client;
 
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.core.ArenaZone;
 import net.minecraft.client.renderer.ViewArea;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

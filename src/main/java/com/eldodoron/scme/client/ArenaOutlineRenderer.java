@@ -1,7 +1,7 @@
-package com.eldodoron.Scme.client;
+package com.eldodoron.scme.client;
 
-import com.eldodoron.Scme.core.ArenaShape;
-import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.scme.core.ArenaShape;
+import com.eldodoron.scme.core.ArenaZone;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -16,11 +16,11 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 /**
  * Renders in-world 3D debug outlines for active SCME Arena Zones:
  * <ul>
- *     <li>🟩 Enter Box (Activation Volume)</li>
- *     <li>🟧 Exit Box (Hysteresis Release Boundary)</li>
- *     <li>🟨 Locked Chunk Grid (Columns in active Tracking View)</li>
- *     <li>🟪 Structure &amp; Arena Center Indicator (Vertical Axis Pillar, Crosshairs &amp; 3D Center Marker)</li>
- *     <li>⬜ Optional Structure Piece Boxes &amp; Full Bounding Box (spot gaps and courtyard dead zones)</li>
+ *     <li>Green: Enter Box (Activation Volume)</li>
+ *     <li>Orange: Exit Box (Hysteresis Release Boundary)</li>
+ *     <li>Yellow: Locked Chunk Grid (Columns in active Tracking View)</li>
+ *     <li>Purple: Structure &amp; Arena Center Indicator (Vertical Axis Pillar, Crosshairs &amp; 3D Center Marker)</li>
+ *     <li>White: Optional Structure Piece Boxes &amp; Full Bounding Box (spot gaps and courtyard dead zones)</li>
  * </ul>
  * Zero CPU/GPU overhead when outline is toggled off (default).
  */
@@ -79,7 +79,7 @@ public final class ArenaOutlineRenderer {
 
         ArenaShape shape = zone.shape();
 
-        // 1. 🟩 Enter Box (Green: 0.1, 1.0, 0.2, 0.95)
+        // 1. Enter Box (Green: 0.1, 1.0, 0.2, 0.95)
         renderShapeOutline(
                 poseStack, consumer, shape,
                 cx, cz,
@@ -88,7 +88,7 @@ public final class ArenaOutlineRenderer {
                 0.1F, 1.0F, 0.2F, 0.95F
         );
 
-        // 2. 🟧 Exit Box (Orange: 1.0, 0.55, 0.0, 0.95)
+        // 2. Exit Box (Orange: 1.0, 0.55, 0.0, 0.95)
         renderShapeOutline(
                 poseStack, consumer, shape,
                 cx, cz,
@@ -97,10 +97,10 @@ public final class ArenaOutlineRenderer {
                 1.0F, 0.55F, 0.0F, 0.95F
         );
 
-        // 3. 🟨 Locked Chunk Grid (Yellow: 1.0, 0.85, 0.1, 0.25)
+        // 3. Locked Chunk Grid (Yellow: 1.0, 0.85, 0.1, 0.25)
         renderChunkGrid(poseStack, consumer, zone, exitYMin, exitYMax);
 
-        // 4. 🟪 Structure & Arena Center Marker (Magenta: 1.0, 0.15, 0.9, 1.0)
+        // 4. Structure & Arena Center Marker (Magenta: 1.0, 0.15, 0.9, 1.0)
         double midY = zone.hasBoundedVerticalRange()
                 ? (exitYMin + exitYMax) / 2.0
                 : Math.clamp(mc.player.getY(), exitYMin + 2.0, exitYMax - 2.0);

@@ -1,6 +1,6 @@
-package com.eldodoron.Scme.client.border;
+package com.eldodoron.scme.client.border;
 
-import com.eldodoron.Scme.core.ArenaColorUtil;
+import com.eldodoron.scme.core.ArenaColorUtil;
 
 /**
  * Pure mathematical color utilities for hue shifting, hex conversion, and HSB-to-RGB transformations.

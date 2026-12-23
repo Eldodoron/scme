@@ -1,8 +1,8 @@
-package com.eldodoron.Scme.client.fog;
+package com.eldodoron.scme.client.fog;
 
-import com.eldodoron.Scme.config.ScmeConfig;
-import com.eldodoron.Scme.core.ArenaShape;
-import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.scme.config.ScmeConfig;
+import com.eldodoron.scme.core.ArenaShape;
+import com.eldodoron.scme.core.ArenaZone;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;

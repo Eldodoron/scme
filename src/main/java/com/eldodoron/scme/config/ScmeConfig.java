@@ -1,4 +1,4 @@
-package com.eldodoron.Scme.config;
+package com.eldodoron.scme.config;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -98,7 +98,7 @@ public class ScmeConfig {
                 .define("send_chat_notifications", false);
 
         SHOW_HUD_INDICATOR = builder
-                .comment("Render a compact non-intrusive HUD badge when anchored to an arena.")
+                .comment("Render a compact HUD badge when anchored to an arena.")
                 .define("show_hud_indicator", false);
 
         ENABLE_DEVELOPER_TOOLS = builder
@@ -108,7 +108,7 @@ public class ScmeConfig {
 
         ENABLE_COMMANDS = builder
                 .comment("Enable debug and management commands (/scme).",
-                        "Disabled by default so the mod is not intrusive in the command line or tab completion.",
+                        "Disabled by default to keep the command line and tab completion uncluttered.",
                         "Must be turned on in config to see or use the commands.")
                 .define("enable_commands", false);
 
@@ -122,7 +122,7 @@ public class ScmeConfig {
 
         SMOOTH_CHUNK_TRANSITIONS = builder
                 .comment("Smoothly wave-unload outside chunks ring-by-ring when entering an arena and wave-load them back when leaving.",
-                        "Prevents chunks from popping away abruptly on arena entry and eliminates exit chunk-loading stutter spikes.",
+                        "Prevents chunks from dropping abruptly on arena entry and spreads exit chunk loading across ticks.",
                         "When disabled, arena entry and exit snap immediately to the target chunk view.")
                 .define("smooth_chunk_transitions", true);
 
@@ -154,7 +154,7 @@ public class ScmeConfig {
 
         GLOBAL_BORDER_STYLE = builder
                 .comment("Global visual style for arena borders and forcefields:",
-                        "  - 'world_border': Authentic Minecraft blue animated World Border forcefield.",
+                        "  - 'world_border': Vanilla Minecraft blue animated World Border forcefield.",
                         "  - 'hex_shield'  : Honeycomb translucent forcefield grid.",
                         "  - 'plain_colored_barrier': Clean solid translucent colored forcefield wall.",
                         "  - 'pillars'     : Vertical light ribbons / pillars.",
@@ -168,7 +168,7 @@ public class ScmeConfig {
                 .defineInRange("global_border_alpha", 0.80, 0.10, 1.00);
 
         GLOBAL_BORDER_COLOR = builder
-                .comment("Global fallback border color in hex RGB (e.g. '#3399FF' for authentic blue world border, or '#FFFFFF').")
+                .comment("Global fallback border color in hex RGB (e.g. '#3399FF' for blue world border, or '#FFFFFF').")
                 .define("global_border_color", "#3399FF");
 
         BORDER_WARNING_DISTANCE_SCALE = builder

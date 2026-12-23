@@ -1,0 +1,2 @@
+com.eldodoron.scme.compat.kubejs.ScmeKubeJSPlugin
+com.eldodoron.scme.compat.kubejs.ScmeKubeJSClientPlugin client

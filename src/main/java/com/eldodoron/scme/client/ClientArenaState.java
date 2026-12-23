@@ -1,16 +1,19 @@
-package com.eldodoron.Scme.client;
+package com.eldodoron.scme.client;
 
-import com.eldodoron.Scme.config.ScmeConfig;
-import com.eldodoron.Scme.core.ArenaChunkTrackingView;
-import com.eldodoron.Scme.core.ArenaZone;
-import com.eldodoron.Scme.core.DismissedArenaEntry;
-import com.eldodoron.Scme.core.WaveLoadingController;
-import com.eldodoron.Scme.network.ModNetwork;
+import com.eldodoron.scme.api.ReleaseReason;
+import com.eldodoron.scme.api.client.ScmeClientArenaEvent;
+import com.eldodoron.scme.config.ScmeConfig;
+import com.eldodoron.scme.core.ArenaChunkTrackingView;
+import com.eldodoron.scme.core.ArenaZone;
+import com.eldodoron.scme.core.DismissedArenaEntry;
+import com.eldodoron.scme.core.WaveLoadingController;
+import com.eldodoron.scme.network.ModNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +30,7 @@ public final class ClientArenaState {
 
     private static volatile ArenaZone activeZone = null;
     private static volatile ArenaZone lastUnlockedZone = null;
+    private static volatile ReleaseReason lastReleaseReason = ReleaseReason.UNKNOWN;
     private static volatile int unlockTransitionTicks = 0;
     private static volatile int lockTransitionTicks = 0;
     private static volatile int lockTransitionDuration = 0;
@@ -242,21 +246,38 @@ public final class ClientArenaState {
         runWithInternalChunkCacheResize(() -> mc.level.getChunkSource().updateViewRadius(radius));
     }
 
+    public static ReleaseReason getLastReleaseReason() {
+        return lastReleaseReason;
+    }
+
     public static void setActiveZone(ArenaZone zone) {
-        Minecraft mc = Minecraft.getInstance();
+        setActiveZone(zone, ReleaseReason.UNKNOWN);
+    }
+
+    public static void setActiveZone(ArenaZone zone, ReleaseReason releaseReason) {
+        Minecraft mc = null;
+        try {
+            mc = Minecraft.getInstance();
+        } catch (Throwable ignored) {
+            // Headless unit-test environment without Minecraft client bootstrap
+        }
         if (zone != null && mc != null && mc.level != null && !zone.dimensionId().equals(mc.level.dimension().location())) {
             clear();
             return;
         }
         ArenaZone previous = activeZone;
         ArenaZone previousUnlocked = lastUnlockedZone;
+        ReleaseReason effectiveReason = releaseReason != null ? releaseReason : ReleaseReason.UNKNOWN;
         activeZone = zone;
+        if (zone == null) {
+            lastReleaseReason = effectiveReason;
+        }
 
         boolean sameDimension = mc == null
                 || (mc.level != null && mc.player != null && previous != null && previous.dimensionId().equals(mc.level.dimension().location()));
         double playerY = (mc != null && mc.player != null) ? mc.player.getY() : 64.0;
-        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(zone, playerY);
-        com.eldodoron.Scme.client.compat.DistantHorizonsCompat.onArenaZoneChanged(
+        com.eldodoron.scme.client.shader.ScmeShaderIntegration.updateFromZone(zone, playerY);
+        com.eldodoron.scme.client.compat.DistantHorizonsCompat.onArenaZoneChanged(
                 previous, zone, previous != null && zone == null && sameDimension
         );
 
@@ -292,12 +313,6 @@ public final class ClientArenaState {
 
         if (mc != null && mc.level != null && mc.levelRenderer != null) {
             if (zone != null) {
-                // Always invoke updateViewRadius(targetCacheRadius): ClientChunkCache.updateViewRadius
-                // is a no-op if storage.chunkRadius already matches, and ClientChunkCacheMixin clamps to
-                // max(baseViewRadius, viewRadius, effectiveRd, zone.chunkTrackingRadius(), lockEntryCacheRadius)
-                // — ensuring the client ring buffer expands without mutating Options.serverRenderDistance.
-                // When shrinking from a larger arena to a smaller arena at another center, recenter BEFORE resizing
-                // so ClientChunkCache.updateViewRadius does not discard chunks around the new arena center.
                 int targetCacheRadius = Math.max(zone.chunkTrackingRadius(), lockEntryCacheRadius);
                 int prevRadius = previous != null
                         ? previous.chunkTrackingRadius()
@@ -309,21 +324,29 @@ public final class ClientArenaState {
                     updateClientChunkCacheRadius(mc, targetCacheRadius);
                     mc.level.getChunkSource().updateViewCenter(zone.centerChunkX(), zone.centerChunkZ());
                 }
-                // Wipe occlusion graph & trigger debug telemetry only when entering a new arena
                 if (previous == null || !previous.id().equals(zone.id())) {
                     mc.levelRenderer.needsUpdate();
                     ArenaDebugRecorder.onArenaActivated(zone);
                 }
             } else if (previous != null && mc.player != null) {
-                // Re-center on the player's actual chunk position when unlocking
                 mc.level.getChunkSource().updateViewCenter(mc.player.chunkPosition().x, mc.player.chunkPosition().z);
                 if (!isSmoothChunkTransitionsEnabled() && mc.options != null) {
                     updateClientChunkCacheRadius(mc, mc.options.getEffectiveRenderDistance());
                 }
                 ArenaDebugRecorder.onArenaReleased(previous);
-                // NOTE: DO NOT call mc.levelRenderer.needsUpdate() on unlock!
-                // Calling needsUpdate() here wipes the client occlusion graph and forces an expensive BFS rebuild (750ms freeze).
-                // Incoming chunks already update visibility incrementally via ClientLevel.onChunkLoaded(chunkPos).
+            }
+        }
+
+        // Fire ScmeClientArenaEvent lifecycle notifications
+        if (previous == null && zone != null) {
+            NeoForge.EVENT_BUS.post(new ScmeClientArenaEvent.LockChanged(null, zone, ReleaseReason.UNKNOWN));
+        } else if (previous != null && zone == null) {
+            NeoForge.EVENT_BUS.post(new ScmeClientArenaEvent.LockChanged(previous, null, effectiveReason));
+        } else if (previous != null && zone != null) {
+            if (!previous.id().equals(zone.id())) {
+                NeoForge.EVENT_BUS.post(new ScmeClientArenaEvent.LockChanged(previous, zone, ReleaseReason.UNKNOWN));
+            } else if (!previous.equals(zone)) {
+                NeoForge.EVENT_BUS.post(new ScmeClientArenaEvent.Updated(previous, zone));
             }
         }
     }
@@ -438,8 +461,8 @@ public final class ClientArenaState {
         lockTransitionTicks = 0;
         lockTransitionDuration = 0;
         lockEntryCacheRadius = 0;
-        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(null, 64.0);
-        com.eldodoron.Scme.client.compat.DistantHorizonsCompat.onArenaZoneChanged(null, null, false);
+        com.eldodoron.scme.client.shader.ScmeShaderIntegration.updateFromZone(null, 64.0);
+        com.eldodoron.scme.client.compat.DistantHorizonsCompat.onArenaZoneChanged(null, null, false);
     }
 
     public static void resetToDefaults() {
@@ -453,8 +476,8 @@ public final class ClientArenaState {
         debugOverlayVisible = false;
         outlineVisible = false;
         dismissedArenas = List.of();
-        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(null, 64.0);
-        com.eldodoron.Scme.client.compat.DistantHorizonsCompat.onArenaZoneChanged(null, null, false);
+        com.eldodoron.scme.client.shader.ScmeShaderIntegration.updateFromZone(null, 64.0);
+        com.eldodoron.scme.client.compat.DistantHorizonsCompat.onArenaZoneChanged(null, null, false);
     }
 
     public static List<DismissedArenaEntry> getDismissedArenas() {

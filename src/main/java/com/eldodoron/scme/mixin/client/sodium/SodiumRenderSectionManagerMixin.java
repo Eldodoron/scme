@@ -1,8 +1,8 @@
-package com.eldodoron.Scme.mixin.client.sodium;
+package com.eldodoron.scme.mixin.client.sodium;
 
-import com.eldodoron.Scme.client.ArenaDebugRecorder;
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.scme.client.ArenaDebugRecorder;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.core.ArenaZone;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSection;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
 import net.minecraft.client.Minecraft;

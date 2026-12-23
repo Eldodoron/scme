@@ -1,8 +1,8 @@
-package com.eldodoron.Scme.network;
+package com.eldodoron.scme.network;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.core.DismissedArenaEntry;
-import com.eldodoron.Scme.core.DismissedArenasSavedData;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.core.DismissedArenaEntry;
+import com.eldodoron.scme.core.DismissedArenasSavedData;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -64,7 +64,7 @@ public record S2CDismissedArenasSyncPayload(
 
     public static void handle(S2CDismissedArenasSyncPayload payload, IPayloadContext context) {
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
-            com.eldodoron.Scme.client.ClientPacketHandlers.handleDismissedArenasSync(payload, context);
+            com.eldodoron.scme.client.ClientPacketHandlers.handleDismissedArenasSync(payload, context);
         }
     }
 }

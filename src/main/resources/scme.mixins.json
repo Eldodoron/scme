@@ -1,7 +1,7 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "package": "com.eldodoron.Scme.mixin",
+  "package": "com.eldodoron.scme.mixin",
   "compatibilityLevel": "JAVA_21",
   "refmap": "scme.mixins.refmap.json",
   "mixins": [

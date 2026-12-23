@@ -1,13 +1,13 @@
-package com.eldodoron.Scme.client.gui;
+package com.eldodoron.scme.client.gui;
 
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.config.ConfigPersistenceManager;
-import com.eldodoron.Scme.config.ScmeConfig;
-import com.eldodoron.Scme.core.ArenaActivationMode;
-import com.eldodoron.Scme.core.ArenaDetector;
-import com.eldodoron.Scme.core.ArenaZone;
-import com.eldodoron.Scme.core.DismissedArenaEntry;
-import com.eldodoron.Scme.network.C2SDismissedArenaActionPayload;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.config.ConfigPersistenceManager;
+import com.eldodoron.scme.config.ScmeConfig;
+import com.eldodoron.scme.core.ArenaActivationMode;
+import com.eldodoron.scme.core.ArenaDetector;
+import com.eldodoron.scme.core.ArenaZone;
+import com.eldodoron.scme.core.DismissedArenaEntry;
+import com.eldodoron.scme.network.C2SDismissedArenaActionPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -45,8 +45,8 @@ public final class NativeFallbackConfigScreen extends Screen {
     private int minHorizontalSpanSum;
     private boolean smoothChunkTransitions;
     private boolean hideDhLods;
-    private com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode atmosphericsFogMode;
-    private com.eldodoron.Scme.core.ArenaBorderStyle borderStyle;
+    private com.eldodoron.scme.client.compat.AtmosphericsCompat.FogMode atmosphericsFogMode;
+    private com.eldodoron.scme.core.ArenaBorderStyle borderStyle;
     private double borderAlpha;
     private final ArenaZone activeNonManualZone;
     private final List<DismissedArenaEntry> dismissedEntries;
@@ -69,13 +69,13 @@ public final class NativeFallbackConfigScreen extends Screen {
         this.minHorizontalSpanSum = ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.get() : 0;
         this.smoothChunkTransitions = !ScmeConfig.COMMON_SPEC.isLoaded() || ScmeConfig.SMOOTH_CHUNK_TRANSITIONS.get();
         this.hideDhLods = ScmeConfig.COMMON_SPEC.isLoaded() && ScmeConfig.HIDE_DISTANT_HORIZONS_LODS_IN_ARENA.get();
-        this.atmosphericsFogMode = com.eldodoron.Scme.client.compat.AtmosphericsCompat.getConfiguredFogMode();
-        this.borderStyle = com.eldodoron.Scme.core.ArenaBorderStyle.fromString(
+        this.atmosphericsFogMode = com.eldodoron.scme.client.compat.AtmosphericsCompat.getConfiguredFogMode();
+        this.borderStyle = com.eldodoron.scme.core.ArenaBorderStyle.fromString(
                 ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.GLOBAL_BORDER_STYLE.get() : "off",
-                com.eldodoron.Scme.core.ArenaBorderStyle.OFF
+                com.eldodoron.scme.core.ArenaBorderStyle.OFF
         );
-        if (this.borderStyle == com.eldodoron.Scme.core.ArenaBorderStyle.DEFAULT) {
-            this.borderStyle = com.eldodoron.Scme.core.ArenaBorderStyle.OFF;
+        if (this.borderStyle == com.eldodoron.scme.core.ArenaBorderStyle.DEFAULT) {
+            this.borderStyle = com.eldodoron.scme.core.ArenaBorderStyle.OFF;
         }
         this.borderAlpha = ScmeConfig.COMMON_SPEC.isLoaded() ? ScmeConfig.GLOBAL_BORDER_ALPHA.get() : 0.8;
 
@@ -195,9 +195,9 @@ public final class NativeFallbackConfigScreen extends Screen {
                         Component.translatable("config.scme.general.smooth_chunk_transitions.short"),
                         (btn, val) -> this.smoothChunkTransitions = val));
 
-        this.addRenderableWidget(CycleButton.builder((com.eldodoron.Scme.core.ArenaBorderStyle s) -> Component.literal(s.displayName()))
-                .withValues(com.eldodoron.Scme.core.ArenaBorderStyle.concreteValues())
-                .withInitialValue(this.borderStyle == com.eldodoron.Scme.core.ArenaBorderStyle.DEFAULT ? com.eldodoron.Scme.core.ArenaBorderStyle.OFF : this.borderStyle)
+        this.addRenderableWidget(CycleButton.builder((com.eldodoron.scme.core.ArenaBorderStyle s) -> Component.literal(s.displayName()))
+                .withValues(com.eldodoron.scme.core.ArenaBorderStyle.concreteValues())
+                .withInitialValue(this.borderStyle == com.eldodoron.scme.core.ArenaBorderStyle.DEFAULT ? com.eldodoron.scme.core.ArenaBorderStyle.OFF : this.borderStyle)
                 .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.borders.global_style.tooltip")))
                 .create(centerX - buttonWidth / 2, startY + spacing * 7, halfWidth, buttonHeight,
                         Component.translatable("config.scme.borders.global_style.short"),
@@ -217,8 +217,8 @@ public final class NativeFallbackConfigScreen extends Screen {
                         Component.translatable("config.scme.fog.hide_dh_lods.short"),
                         (btn, val) -> this.hideDhLods = val));
 
-        this.addRenderableWidget(CycleButton.builder((com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode m) -> Component.literal(m.displayName()))
-                .withValues(com.eldodoron.Scme.client.compat.AtmosphericsCompat.FogMode.values())
+        this.addRenderableWidget(CycleButton.builder((com.eldodoron.scme.client.compat.AtmosphericsCompat.FogMode m) -> Component.literal(m.displayName()))
+                .withValues(com.eldodoron.scme.client.compat.AtmosphericsCompat.FogMode.values())
                 .withInitialValue(this.atmosphericsFogMode)
                 .withTooltip(val -> Tooltip.create(Component.translatable("config.scme.fog.atmospherics_mode.tooltip")))
                 .create(centerX - buttonWidth / 2 + halfWidth + 4, startY + spacing * 8, halfWidth, buttonHeight,
@@ -297,7 +297,7 @@ public final class NativeFallbackConfigScreen extends Screen {
             }
         });
 
-        com.eldodoron.Scme.client.compat.DistantHorizonsCompat.syncState();
+        com.eldodoron.scme.client.compat.DistantHorizonsCompat.syncState();
 
         if (this.dismissCurrentArena && this.activeNonManualZone != null) {
             ClientArenaState.addDismissedArenaLocal(DismissedArenaEntry.fromZone(this.activeNonManualZone));
@@ -322,7 +322,7 @@ public final class NativeFallbackConfigScreen extends Screen {
                 for (ServerPlayer player : mc.getSingleplayerServer().getPlayerList().getPlayers()) {
                     player.serverLevel().getChunkSource().chunkMap.move(player);
                 }
-                com.eldodoron.Scme.command.ArenaLockCommand.refreshCommandTreeForAll(mc.getSingleplayerServer());
+                com.eldodoron.scme.command.ArenaLockCommand.refreshCommandTreeForAll(mc.getSingleplayerServer());
             });
         }
         if (mc != null && mc.levelRenderer != null) {

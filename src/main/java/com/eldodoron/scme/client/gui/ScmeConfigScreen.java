@@ -1,6 +1,6 @@
-package com.eldodoron.Scme.client.gui;
+package com.eldodoron.scme.client.gui;
 
-import com.eldodoron.Scme.Scme;
+import com.eldodoron.scme.Scme;
 import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.fml.ModList;
 

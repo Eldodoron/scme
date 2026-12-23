@@ -1,9 +1,9 @@
-package com.eldodoron.Scme.network;
+package com.eldodoron.scme.network;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.core.ArenaDetector;
-import com.eldodoron.Scme.core.ArenaZone;
-import com.eldodoron.Scme.core.DismissedArenaEntry;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.core.ArenaDetector;
+import com.eldodoron.scme.core.ArenaZone;
+import com.eldodoron.scme.core.DismissedArenaEntry;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
@@ -45,6 +45,12 @@ public final class ModNetwork {
                 C2SDismissedArenaActionPayload.TYPE,
                 C2SDismissedArenaActionPayload.STREAM_CODEC,
                 C2SDismissedArenaActionPayload::handle
+        );
+
+        registrar.playToClient(
+                S2CSyncDatapackArenasPayload.TYPE,
+                S2CSyncDatapackArenasPayload.STREAM_CODEC,
+                S2CSyncDatapackArenasPayload::handle
         );
     }
 
@@ -118,6 +124,15 @@ public final class ModNetwork {
                 && player.connection != null
                 && player.connection.hasChannel(S2CDismissedArenasSyncPayload.TYPE)) {
             PacketDistributor.sendToPlayer(player, new S2CDismissedArenasSyncPayload(entries));
+        }
+    }
+
+    public static void sendDatapackSync(ServerPlayer player, S2CSyncDatapackArenasPayload payload) {
+        if (player != null
+                && payload != null
+                && player.connection != null
+                && player.connection.hasChannel(S2CSyncDatapackArenasPayload.TYPE)) {
+            PacketDistributor.sendToPlayer(player, payload);
         }
     }
 }

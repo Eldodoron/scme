@@ -1,4 +1,4 @@
-package com.eldodoron.Scme.core;
+package com.eldodoron.scme.core;
 
 import java.util.Arrays;
 import java.util.Locale;
@@ -9,7 +9,7 @@ import java.util.Locale;
 public enum ArenaBorderStyle {
     DEFAULT("default", "Follow Global Setting"),
     WORLD_BORDER("world_border", "World Border (Blue Forcefield)"),
-    BARRIER_ICONS("barrier_icons", "Barrier Icons (Red 🚫)"),
+    BARRIER_ICONS("barrier_icons", "Barrier Icons (Red Barrier)"),
     HEX_SHIELD("hex_shield", "Hex Shield (Forcefield Grid)"),
     PLAIN_COLORED_BARRIER("plain_colored_barrier", "Plain Colored Barrier"),
     PILLARS("pillars", "Pillars (Light Ribbons)"),
@@ -46,7 +46,7 @@ public enum ArenaBorderStyle {
 
     public static ArenaBorderStyle fromString(String name, ArenaBorderStyle fallback) {
         if (name == null || name.isBlank()) return fallback;
-        String clean = name.trim().toLowerCase(Locale.ROOT);
+        String clean = name.trim().toLowerCase(Locale.ROOT).replace('-', '_').replaceAll("\\s+", "_");
         if (clean.equals("barrier") || clean.equals("world_border") || clean.equals("forcefield") || clean.equals("border")) {
             return WORLD_BORDER;
         }

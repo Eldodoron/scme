@@ -1,4 +1,4 @@
-package com.eldodoron.Scme.client.border;
+package com.eldodoron.scme.client.border;
 
 import org.junit.jupiter.api.Test;
 

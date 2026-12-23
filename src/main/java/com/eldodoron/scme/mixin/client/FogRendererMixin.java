@@ -1,12 +1,12 @@
-package com.eldodoron.Scme.mixin.client;
+package com.eldodoron.scme.mixin.client;
 
-import com.eldodoron.Scme.client.ArenaDebugRecorder;
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.client.compat.AtmosphericsCompat;
-import com.eldodoron.Scme.client.compat.DistantHorizonsCompat;
-import com.eldodoron.Scme.client.fog.ArenaFogRenderer;
-import com.eldodoron.Scme.config.ScmeConfig;
-import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.scme.client.ArenaDebugRecorder;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.client.compat.AtmosphericsCompat;
+import com.eldodoron.scme.client.compat.DistantHorizonsCompat;
+import com.eldodoron.scme.client.fog.ArenaFogRenderer;
+import com.eldodoron.scme.config.ScmeConfig;
+import com.eldodoron.scme.core.ArenaZone;
 import com.mojang.blaze3d.shaders.FogShape;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Camera;

@@ -1,8 +1,8 @@
-package com.eldodoron.Scme.mixin.server;
+package com.eldodoron.scme.mixin.server;
 
-import com.eldodoron.Scme.core.ArenaLockManager;
-import com.eldodoron.Scme.core.ArenaZone;
-import com.eldodoron.Scme.core.WaveLoadingController;
+import com.eldodoron.scme.core.ArenaLockManager;
+import com.eldodoron.scme.core.ArenaZone;
+import com.eldodoron.scme.core.WaveLoadingController;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.unimi.dsi.fastutil.longs.LongIterator;

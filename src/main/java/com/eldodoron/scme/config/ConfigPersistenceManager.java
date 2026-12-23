@@ -1,12 +1,12 @@
-package com.eldodoron.Scme.config;
+package com.eldodoron.scme.config;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.core.ArenaActivationMode;
-import com.eldodoron.Scme.core.ArenaBorderStyle;
-import com.eldodoron.Scme.core.ArenaDetector;
-import com.eldodoron.Scme.core.ArenaShape;
-import com.eldodoron.Scme.core.ArenaZone;
-import com.eldodoron.Scme.core.StructureArenaProfiles;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.core.ArenaActivationMode;
+import com.eldodoron.scme.core.ArenaBorderStyle;
+import com.eldodoron.scme.core.ArenaDetector;
+import com.eldodoron.scme.core.ArenaShape;
+import com.eldodoron.scme.core.ArenaZone;
+import com.eldodoron.scme.core.StructureArenaProfiles;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;

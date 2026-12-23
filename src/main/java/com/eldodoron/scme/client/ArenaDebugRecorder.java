@@ -1,10 +1,10 @@
-package com.eldodoron.Scme.client;
+package com.eldodoron.scme.client;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.client.compat.AtmosphericsCompat;
-import com.eldodoron.Scme.client.compat.DistantHorizonsCompat;
-import com.eldodoron.Scme.client.fog.ArenaFogRenderer;
-import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.client.compat.AtmosphericsCompat;
+import com.eldodoron.scme.client.compat.DistantHorizonsCompat;
+import com.eldodoron.scme.client.fog.ArenaFogRenderer;
+import com.eldodoron.scme.core.ArenaZone;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.mojang.blaze3d.shaders.FogShape;
@@ -288,10 +288,10 @@ public final class ArenaDebugRecorder {
         boolean camSectionReady = mc.levelRenderer.isSectionCompiled(camBlock);
 
         lines.add("=== [SCME Telemetry] ===");
-        lines.add("Global Mode: " + com.eldodoron.Scme.core.ArenaActivationMode.getGlobalMode().id());
+        lines.add("Global Mode: " + com.eldodoron.scme.core.ArenaActivationMode.getGlobalMode().id());
         if (zone != null) {
             double dist = zone.distanceToCenterBlocks(mc.player.getX(), mc.player.getZ());
-            String radiusStr = zone.shape() == com.eldodoron.Scme.core.ArenaShape.RECTANGLE
+            String radiusStr = zone.shape() == com.eldodoron.scme.core.ArenaShape.RECTANGLE
                     ? zone.chunkRadius() + "x" + zone.chunkRadiusZ()
                     : String.valueOf(zone.chunkRadius());
             lines.add(String.format(Locale.ROOT, "Arena: %s [%d, %d] (%s R=%s | TrackR=%d)",
@@ -300,12 +300,12 @@ public final class ArenaDebugRecorder {
             if (zone.hasBoundedVerticalRange()) {
                 int exitBelow = zone.minBlockY() - zone.verticalExitBufferBlocks();
                 int exitAbove = zone.maxBlockY() + zone.verticalExitBufferBlocks();
-                String structId = com.eldodoron.Scme.core.ArenaDetector.extractStructureIdFromZone(zone);
-                com.eldodoron.Scme.core.StructureArenaProfiles.Profile prof = structId != null
-                        ? com.eldodoron.Scme.core.StructureArenaProfiles.getProfile(structId)
+                String structId = com.eldodoron.scme.core.ArenaDetector.extractStructureIdFromZone(zone);
+                com.eldodoron.scme.core.StructureArenaProfiles.Profile prof = structId != null
+                        ? com.eldodoron.scme.core.StructureArenaProfiles.getProfile(structId)
                         : null;
                 net.minecraft.world.level.levelgen.structure.BoundingBox rawBox =
-                        com.eldodoron.Scme.core.ArenaDetector.getCachedStructureBox(zone.dimensionId(), zone.id());
+                        com.eldodoron.scme.core.ArenaDetector.getCachedStructureBox(zone.dimensionId(), zone.id());
                 String rawStr = rawBox != null ? String.format(Locale.ROOT, "Raw:[%d..%d] ", rawBox.minY(), rawBox.maxY()) : "";
                 String tuneStr = prof != null
                         ? String.format(Locale.ROOT, "Sky:+%d VLeave:+%d", prof.extraSkyHeadroomBlocks(), zone.verticalExitBufferBlocks())
@@ -406,17 +406,17 @@ public final class ArenaDebugRecorder {
             arenaMap.put("exitMinBlockY", zone.minBlockY() - zone.verticalExitBufferBlocks());
             arenaMap.put("exitMaxBlockY", zone.maxBlockY() + zone.verticalExitBufferBlocks());
             net.minecraft.world.level.levelgen.structure.BoundingBox rawBox =
-                    com.eldodoron.Scme.core.ArenaDetector.getCachedStructureBox(zone.dimensionId(), zone.id());
+                    com.eldodoron.scme.core.ArenaDetector.getCachedStructureBox(zone.dimensionId(), zone.id());
             if (rawBox != null) {
                 arenaMap.put("rawStructureMinY", rawBox.minY());
                 arenaMap.put("rawStructureMaxY", rawBox.maxY());
                 arenaMap.put("rawStructureHeightBlocks", rawBox.getYSpan());
             }
-            String structId = com.eldodoron.Scme.core.ArenaDetector.extractStructureIdFromZone(zone);
+            String structId = com.eldodoron.scme.core.ArenaDetector.extractStructureIdFromZone(zone);
             if (structId != null) {
                 arenaMap.put("structureId", structId);
-                com.eldodoron.Scme.core.StructureArenaProfiles.Profile prof =
-                        com.eldodoron.Scme.core.StructureArenaProfiles.getProfile(structId);
+                com.eldodoron.scme.core.StructureArenaProfiles.Profile prof =
+                        com.eldodoron.scme.core.StructureArenaProfiles.getProfile(structId);
                 if (prof != null) {
                     arenaMap.put("profileSkyHeadroomBlocks", prof.extraSkyHeadroomBlocks());
                     arenaMap.put("profileVerticalEnterPaddingBlocks", prof.verticalEnterPaddingBlocks());

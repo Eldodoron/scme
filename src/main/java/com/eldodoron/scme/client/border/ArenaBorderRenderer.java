@@ -1,13 +1,15 @@
-package com.eldodoron.Scme.client.border;
+package com.eldodoron.scme.client.border;
 
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.client.shader.ScmeShaderIntegration;
-import com.eldodoron.Scme.config.ScmeConfig;
-import com.eldodoron.Scme.core.ArenaBorderStyle;
-import com.eldodoron.Scme.core.ArenaDetector;
-import com.eldodoron.Scme.core.ArenaShape;
-import com.eldodoron.Scme.core.ArenaZone;
-import com.eldodoron.Scme.core.StructureArenaProfiles;
+import com.eldodoron.scme.api.ArenaVisuals;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.client.shader.ScmeShaderIntegration;
+import com.eldodoron.scme.config.ScmeConfig;
+import com.eldodoron.scme.core.ArenaBorderStyle;
+import com.eldodoron.scme.core.ArenaColorUtil;
+import com.eldodoron.scme.core.ArenaDetector;
+import com.eldodoron.scme.core.ArenaShape;
+import com.eldodoron.scme.core.ArenaZone;
+import com.eldodoron.scme.core.StructureArenaProfiles;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -34,8 +36,8 @@ import org.joml.Matrix4fStack;
  *     ensuring 100% compatibility with Distant Horizons, Iris, and Sodium.</li>
  *     <li><b>Full Vertical Y Coverage:</b> Fully encloses underground dungeons from floor to ceiling, and extends
  *     generously from terrain into the sky in open surface structures without being artificially truncated to a short band.</li>
- *     <li><b>Seamless Corner Sealing:</b> Perpendicular walls automatically snap to exact corner coordinates
- *     eliminating gaps, holes, and abrupt pop-in when turning or approaching corners.</li>
+ *     <li><b>Corner Alignment:</b> Perpendicular walls snap to corner coordinates
+ *     to avoid gaps or pop-in when turning near corners.</li>
  *     <li><b>Smooth Per-Wall Fading:</b> Walls smoothly fade in as the player nears each edge, completely eliminating
  *     jarring pop-in when approaching corners.</li>
  *     <li><b>Dynamic Proximity Distance:</b> Scales with 5% of arena diameter (clamped to min 8 blocks, configurable).
@@ -140,11 +142,10 @@ public final class ArenaBorderRenderer {
             return;
         }
 
-        // 4. Resolve structure profile, effective style, color, and alpha
-        String structId = ArenaDetector.extractStructureIdFromZone(zone);
-        StructureArenaProfiles.Profile profile = structId != null ? StructureArenaProfiles.getProfile(structId) : null;
+        // 4. Resolve structure profile, synced ArenaVisuals, and effective style/color/alpha
+        StructureArenaProfiles.Profile profile = resolveProfileForZone(zone);
 
-        ArenaBorderStyle style = resolveBorderStyle(profile);
+        ArenaBorderStyle style = resolveBorderStyle(zone, profile);
         if (style == ArenaBorderStyle.OFF) {
             return;
         }
@@ -152,9 +153,9 @@ public final class ArenaBorderRenderer {
         float proximityFactor = (float) Math.clamp(1.0 - (distToEdge / warningDist), 0.0, 1.0);
         float fade = proximityFactor * proximityFactor * (3.0f - 2.0f * proximityFactor);
 
-        int baseColor = resolveBorderColor(profile);
+        int baseColor = resolveBorderColor(zone, profile);
 
-        float baseAlpha = resolveBorderAlpha(profile);
+        float baseAlpha = resolveBorderAlpha(zone, profile);
         float alpha = Math.clamp(baseAlpha * fade, 0.02f, 1.0f);
 
         float red = ((baseColor >> 16) & 0xFF) / 255.0f;
@@ -232,11 +233,78 @@ public final class ArenaBorderRenderer {
         };
     }
 
-    private static ArenaBorderStyle resolveBorderStyle(StructureArenaProfiles.Profile profile) {
+    private static StructureArenaProfiles.Profile resolveProfileForZone(ArenaZone zone) {
+        if (zone == null) {
+            return null;
+        }
+        if (zone.profileId() != null) {
+            StructureArenaProfiles.Profile byProfileId = StructureArenaProfiles.getProfile(zone.profileId());
+            if (byProfileId != null) {
+                return byProfileId;
+            }
+        }
+        String structId = ArenaDetector.extractStructureIdFromZone(zone);
+        return structId != null ? StructureArenaProfiles.getProfile(structId) : null;
+    }
+
+    public static ArenaBorderStyle resolveEffectiveBorderStyle(ArenaZone zone) {
+        return resolveBorderStyle(zone, resolveProfileForZone(zone));
+    }
+
+    public static int resolveEffectiveBorderColor(ArenaZone zone) {
+        return resolveBorderColor(zone, resolveProfileForZone(zone));
+    }
+
+    public static float resolveEffectiveBorderAlpha(ArenaZone zone) {
+        return resolveBorderAlpha(zone, resolveProfileForZone(zone));
+    }
+
+    /**
+     * Resolves the effective border style while strictly respecting local client accessibility
+     * overrides: if the player's local global border style is {@link ArenaBorderStyle#OFF}
+     * (or their local profile override explicitly sets {@code OFF}), borders remain disabled
+     * even when the server syncs non-empty {@link ArenaVisuals}.
+     */
+    public static ArenaBorderStyle resolveBorderStyle(
+            ArenaZone zone,
+            StructureArenaProfiles.Profile profile,
+            ArenaBorderStyle localGlobalStyle,
+            boolean localProfileUserOverride
+    ) {
+        boolean hasExplicitLocalStyle = localProfileUserOverride
+                && profile != null
+                && profile.borderStyle() != null
+                && profile.borderStyle() != ArenaBorderStyle.DEFAULT;
+        // 1. Respect explicit local user profile OFF override
+        if (hasExplicitLocalStyle && profile.borderStyle() == ArenaBorderStyle.OFF) {
+            return ArenaBorderStyle.OFF;
+        }
+        // 2. Respect local client global accessibility OFF kill-switch unless user explicitly picked a concrete style for this structure
+        if (localGlobalStyle == ArenaBorderStyle.OFF && !hasExplicitLocalStyle) {
+            return ArenaBorderStyle.OFF;
+        }
+        // 3. Respect explicit local user profile style override over server-synced visuals
+        if (hasExplicitLocalStyle) {
+            return profile.borderStyle();
+        }
+        // 4. Server-synced per-arena ArenaVisuals override
+        if (zone != null && zone.visuals() != null && zone.visuals().borderStyle().isPresent()) {
+            ArenaBorderStyle synced = zone.visuals().borderStyle().get();
+            if (synced != ArenaBorderStyle.DEFAULT) {
+                return synced;
+            }
+        }
+        // 5. Structure profile default
         if (profile != null && profile.borderStyle() != null && profile.borderStyle() != ArenaBorderStyle.DEFAULT) {
             return profile.borderStyle();
         }
-        return getGlobalStyle();
+        // 6. Client global border style
+        return localGlobalStyle != null ? localGlobalStyle : ArenaBorderStyle.WORLD_BORDER;
+    }
+
+    private static ArenaBorderStyle resolveBorderStyle(ArenaZone zone, StructureArenaProfiles.Profile profile) {
+        boolean userOverride = profile != null && StructureArenaProfiles.hasUserOverride(profile.structureId());
+        return resolveBorderStyle(zone, profile, getGlobalStyle(), userOverride);
     }
 
     private static ArenaBorderStyle getGlobalStyle() {
@@ -249,11 +317,30 @@ public final class ArenaBorderRenderer {
         return ArenaBorderStyle.WORLD_BORDER;
     }
 
-    private static int resolveBorderColor(StructureArenaProfiles.Profile profile) {
-        if (profile != null && profile.borderColor() != 0) {
+    public static int resolveBorderColor(
+            ArenaZone zone,
+            StructureArenaProfiles.Profile profile,
+            int localGlobalColor,
+            boolean localProfileUserOverride
+    ) {
+        if (localProfileUserOverride && profile != null && profile.borderColor() >= 0) {
             return profile.borderColor();
         }
-        return getGlobalColor();
+        if (zone != null && zone.visuals() != null && zone.visuals().borderColor().isPresent()) {
+            int syncedColor = ArenaColorUtil.parseColor(zone.visuals().borderColor().get(), StructureArenaProfiles.UNSET_COLOR);
+            if (syncedColor >= 0) {
+                return syncedColor;
+            }
+        }
+        if (profile != null && profile.borderColor() >= 0) {
+            return profile.borderColor();
+        }
+        return localGlobalColor;
+    }
+
+    private static int resolveBorderColor(ArenaZone zone, StructureArenaProfiles.Profile profile) {
+        boolean userOverride = profile != null && StructureArenaProfiles.hasUserOverride(profile.structureId());
+        return resolveBorderColor(zone, profile, getGlobalColor(), userOverride);
     }
 
     private static int getGlobalColor() {
@@ -266,11 +353,27 @@ public final class ArenaBorderRenderer {
         return 0x3399FF;
     }
 
-    private static float resolveBorderAlpha(StructureArenaProfiles.Profile profile) {
-        if (profile != null && profile.borderAlpha() > 0.05f) {
+    public static float resolveBorderAlpha(
+            ArenaZone zone,
+            StructureArenaProfiles.Profile profile,
+            float localGlobalAlpha,
+            boolean localProfileUserOverride
+    ) {
+        if (localProfileUserOverride && profile != null && profile.borderAlpha() >= 0.0f) {
             return profile.borderAlpha();
         }
-        return getGlobalAlpha();
+        if (zone != null && zone.visuals() != null && zone.visuals().borderAlpha().isPresent()) {
+            return Math.clamp(zone.visuals().borderAlpha().get(), 0.0f, 1.0f);
+        }
+        if (profile != null && profile.borderAlpha() >= 0.0f) {
+            return profile.borderAlpha();
+        }
+        return localGlobalAlpha;
+    }
+
+    private static float resolveBorderAlpha(ArenaZone zone, StructureArenaProfiles.Profile profile) {
+        boolean userOverride = profile != null && StructureArenaProfiles.hasUserOverride(profile.structureId());
+        return resolveBorderAlpha(zone, profile, getGlobalAlpha(), userOverride);
     }
 
     private static float getGlobalAlpha() {
@@ -320,7 +423,7 @@ public final class ArenaBorderRenderer {
                 bufferSource.endBatch(borderRt);
             }
 
-            // 2. Barrier Icons (Authentic Minecraft Red 🚫)
+            // 2. Barrier Icons (Vanilla Red Barrier Texture)
             if (style == ArenaBorderStyle.BARRIER_ICONS) {
                 RenderType barrierRt = ArenaBorderRenderTypes.getTranslucentBarrier(ArenaBorderRenderTypes.BARRIER_ICONS_TEXTURE);
                 VertexConsumer consumer = bufferSource.getBuffer(barrierRt);
@@ -541,7 +644,7 @@ public final class ArenaBorderRenderer {
         double start = Math.max(wallMinCoord, playerSpan - cullDist);
         double end = Math.min(wallMaxCoord, playerSpan + cullDist);
 
-        // Snap to corners when within cullDist so corners always seal seamlessly with zero gaps
+        // Snap to corners when within cullDist so corners meet without gaps
         if (playerSpan - wallMinCoord <= cullDist + 16.0) {
             start = wallMinCoord;
         }
@@ -755,7 +858,7 @@ public final class ArenaBorderRenderer {
         double startZ = Math.max(minZ, pz - cullDist);
         double endZ = Math.min(maxZ, pz + cullDist);
 
-        // Snap to outer edges when close so boundary seals seamlessly with walls
+        // Snap to outer edges when close so boundary meets walls cleanly
         if (px - minX <= cullDist + 16.0) startX = minX;
         if (maxX - px <= cullDist + 16.0) endX = maxX;
         if (pz - minZ <= cullDist + 16.0) startZ = minZ;

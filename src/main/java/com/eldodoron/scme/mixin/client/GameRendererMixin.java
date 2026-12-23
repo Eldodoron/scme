@@ -1,8 +1,8 @@
-package com.eldodoron.Scme.mixin.client;
+package com.eldodoron.scme.mixin.client;
 
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.config.ScmeConfig;
-import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.config.ScmeConfig;
+import com.eldodoron.scme.core.ArenaZone;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.Mth;

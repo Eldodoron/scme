@@ -1,13 +1,15 @@
-package com.eldodoron.Scme.core;
+package com.eldodoron.scme.core;
 
-import com.eldodoron.Scme.Scme;
+import com.eldodoron.scme.Scme;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -16,9 +18,20 @@ import java.util.concurrent.ConcurrentHashMap;
  * Integrated Dungeons and Structures (IDAS), The Twilight Forest, Mowzie's Mobs,
  * Alex's Caves, Blue Skies, and modded boss structures.
  * <p>
- * Maps each structure to its {@link ArenaShape} and 3D entry/exit bounds.
+ * Enforces strict 4-layer data precedence (lowest to highest):
+ * <ol>
+ *     <li>Built-in defaults</li>
+ *     <li>Mod API registrations (JVM-lifetime, thread-safe)</li>
+ *     <li>Reload-scoped registrations (Datapack JSON + {@code ScmeReloadEvent} / KubeJS)</li>
+ *     <li>Sparse user overrides (TOML / {@code user_structures.json} / GUI / commands)</li>
+ * </ol>
  */
 public final class StructureArenaProfiles {
+
+    /** Sentinel value indicating that no explicit border color is set (so pure black {@code 0x000000} remains valid). */
+    public static final int UNSET_COLOR = -1;
+    /** Sentinel value indicating that no explicit border alpha is set (so low explicit alphas like {@code 0.03f} or {@code 0.0f} remain valid). */
+    public static final float UNSET_ALPHA = -1.0f;
 
     public record Profile(
             String structureId,
@@ -39,8 +52,10 @@ public final class StructureArenaProfiles {
             if (borderStyle == null) {
                 borderStyle = ArenaBorderStyle.DEFAULT;
             }
-            if (borderAlpha <= 0.05f) {
-                borderAlpha = 0.80f;
+            if (Float.isNaN(borderAlpha) || borderAlpha < 0.0f) {
+                borderAlpha = UNSET_ALPHA;
+            } else {
+                borderAlpha = Math.clamp(borderAlpha, 0.0f, 1.0f);
             }
         }
 
@@ -59,7 +74,7 @@ public final class StructureArenaProfiles {
             this(structureId, friendlyName, preferredShape, horizontalEnterPaddingBlocks,
                     horizontalExitBufferBlocks, verticalEnterPaddingBlocks, verticalExitBufferBlocks,
                     extraSkyHeadroomBlocks, customChunkRadiusX, customChunkRadiusZ,
-                    ArenaBorderStyle.DEFAULT, 0, 0.80f);
+                    ArenaBorderStyle.DEFAULT, UNSET_COLOR, UNSET_ALPHA);
         }
 
         public Profile(
@@ -75,12 +90,18 @@ public final class StructureArenaProfiles {
             this(structureId, friendlyName, preferredShape, horizontalEnterPaddingBlocks,
                     horizontalExitBufferBlocks, verticalEnterPaddingBlocks, verticalExitBufferBlocks,
                     extraSkyHeadroomBlocks, 0, 0,
-                    ArenaBorderStyle.DEFAULT, 0, 0.80f);
+                    ArenaBorderStyle.DEFAULT, UNSET_COLOR, UNSET_ALPHA);
         }
     }
 
-    private static final Map<String, Profile> PROFILES = new ConcurrentHashMap<>();
+    /** Layer 1: Built-in default structure profiles. */
     private static final Map<String, Profile> BUILT_IN_DEFAULTS = new ConcurrentHashMap<>();
+    /** Layer 2: JVM / Mod-lifetime structure profiles registered via Mod API. */
+    private static final Map<String, Profile> MOD_PROFILES = new ConcurrentHashMap<>();
+    /** Layer 3: Reload-scoped structure profiles (Datapack JSON + ScmeReloadEvent / KubeJS). */
+    private static volatile Map<String, Profile> reloadProfiles = Map.of();
+    /** Layer 4: Sparse user overrides (TOML / user_structures.json / GUI / commands). */
+    private static final Map<String, Profile> USER_PROFILES = new ConcurrentHashMap<>();
 
     static {
         // L_Ender's Cataclysm
@@ -253,21 +274,19 @@ public final class StructureArenaProfiles {
 
     private static void registerBuiltIn(Profile profile) {
         if (profile == null || profile.structureId() == null) return;
-        String lower = profile.structureId().trim().toLowerCase(java.util.Locale.ROOT);
+        String lower = profile.structureId().trim().toLowerCase(Locale.ROOT);
         if (lower.isEmpty()) return;
         BUILT_IN_DEFAULTS.put(lower, profile);
-        PROFILES.put(lower, profile);
     }
 
-    public static void register(Profile profile) {
-        if (profile == null || profile.structureId() == null) return;
+    private static void putWithAlias(Map<String, Profile> target, Profile profile) {
         String id = profile.structureId().trim();
         if (id.isEmpty()) return;
-        String lower = id.toLowerCase(java.util.Locale.ROOT);
-        PROFILES.put(lower, profile);
+        String lower = id.toLowerCase(Locale.ROOT);
+        target.put(lower, profile);
         String alias = getModOrStructureAlias(lower);
         if (alias != null) {
-            String aliasLower = alias.toLowerCase(java.util.Locale.ROOT);
+            String aliasLower = alias.toLowerCase(Locale.ROOT);
             if (!aliasLower.equals(lower)) {
                 Profile aliasProfile = new Profile(
                         alias,
@@ -284,14 +303,131 @@ public final class StructureArenaProfiles {
                         profile.borderColor(),
                         profile.borderAlpha()
                 );
-                PROFILES.put(aliasLower, aliasProfile);
+                target.put(aliasLower, aliasProfile);
             }
         }
+    }
+
+    /**
+     * Layer 2 (JVM / Mod-lifetime): Thread-safe registration for third-party mods during
+     * {@code FMLCommonSetupEvent}. Preserved across {@code /reload} and {@code ServerStoppedEvent}.
+     */
+    public static void registerModProfile(Profile profile) {
+        if (profile == null || profile.structureId() == null || profile.structureId().isBlank()) return;
+        putWithAlias(MOD_PROFILES, profile);
+        ArenaDetector.bumpConfigVersion();
+    }
+
+    public static boolean unregisterModProfile(String structureId) {
+        if (structureId == null || structureId.isBlank()) return false;
+        String lower = structureId.trim().toLowerCase(Locale.ROOT);
+        boolean removed = MOD_PROFILES.remove(lower) != null;
+        String alias = getModOrStructureAlias(lower);
+        if (alias != null) {
+            removed |= MOD_PROFILES.remove(alias.toLowerCase(Locale.ROOT)) != null;
+        }
+        if (removed) {
+            ArenaDetector.bumpConfigVersion();
+        }
+        return removed;
+    }
+
+    public static void clearModProfiles() {
+        if (!MOD_PROFILES.isEmpty()) {
+            MOD_PROFILES.clear();
+            ArenaDetector.bumpConfigVersion();
+        }
+    }
+
+    /**
+     * Layer 3 (Reload-scoped): Atomically replaces all reload-scoped structure profiles
+     * (datapack JSON + {@code ScmeReloadEvent} / KubeJS) without touching Mod API or user overrides.
+     */
+    public static void replaceReloadProfiles(Map<String, Profile> profiles) {
+        if (profiles == null || profiles.isEmpty()) {
+            reloadProfiles = Map.of();
+        } else {
+            Map<String, Profile> staged = new LinkedHashMap<>();
+            for (Profile p : profiles.values()) {
+                if (p != null && p.structureId() != null && !p.structureId().isBlank()) {
+                    putWithAlias(staged, p);
+                }
+            }
+            reloadProfiles = staged.isEmpty() ? Map.of() : Collections.unmodifiableMap(staged);
+        }
+        ArenaDetector.bumpConfigVersion();
+    }
+
+    public static void clearReloadProfiles() {
+        if (!reloadProfiles.isEmpty()) {
+            reloadProfiles = Map.of();
+            ArenaDetector.bumpConfigVersion();
+        }
+    }
+
+    /**
+     * Returns an unmodifiable snapshot of the current reload-scoped structure profiles
+     * (datapack JSON + {@code ScmeReloadEvent} / KubeJS).
+     */
+    public static Map<String, Profile> getReloadProfilesSnapshot() {
+        return reloadProfiles;
+    }
+
+    /**
+     * Returns an unmodifiable snapshot of mod-lifetime structure profiles registered via {@code ScmeApi}.
+     */
+    public static Map<String, Profile> getModProfilesSnapshot() {
+        return Collections.unmodifiableMap(new LinkedHashMap<>(MOD_PROFILES));
+    }
+
+    /**
+     * Resolves the layered default profile (Reload -> Mod API -> Built-in), excluding sparse user overrides.
+     */
+    public static Profile getDefaultProfile(String structureId) {
+        if (structureId == null || structureId.isBlank()) return null;
+        String lower = structureId.trim().toLowerCase(Locale.ROOT);
+        Profile p = lookupInLayer(reloadProfiles, lower);
+        if (p != null) return p;
+        p = lookupInLayer(MOD_PROFILES, lower);
+        if (p != null) return p;
+        return lookupInLayer(BUILT_IN_DEFAULTS, lower);
+    }
+
+    /**
+     * Layer 4 (Sparse User Override): Registers a user-configured structure profile
+     * (from TOML, {@code user_structures.json}, GUI, or commands), taking precedence over
+     * built-in, mod API, and reload-scoped registrations.
+     */
+    public static void register(Profile profile) {
+        if (profile == null || profile.structureId() == null) return;
+        String id = profile.structureId().trim();
+        if (id.isEmpty()) return;
+        putWithAlias(USER_PROFILES, profile);
         ArenaDetector.bumpConfigVersion();
     }
 
     public static String getModOrStructureAlias(String s) {
         return ArenaActivationMode.getModOrStructureAlias(s);
+    }
+
+    private static Profile lookupInLayer(Map<String, Profile> layer, String lower) {
+        if (layer == null || layer.isEmpty()) {
+            return null;
+        }
+        Profile p = layer.get(lower);
+        if (p == null && lower.startsWith("minecraft:")) {
+            p = layer.get(lower.substring("minecraft:".length()));
+        }
+        if (p == null && !lower.contains(":")) {
+            p = layer.get("minecraft:" + lower);
+        }
+        if (p == null) {
+            String alias = getModOrStructureAlias(lower);
+            if (alias != null) {
+                p = layer.get(alias.toLowerCase(Locale.ROOT));
+            }
+        }
+        return p;
     }
 
     public static Profile getProfile(ResourceLocation structId) {
@@ -300,21 +436,19 @@ public final class StructureArenaProfiles {
 
     public static Profile getProfile(String structureId) {
         if (structureId == null || structureId.isBlank()) return null;
-        String lower = structureId.trim().toLowerCase(java.util.Locale.ROOT);
-        Profile p = PROFILES.get(lower);
-        if (p == null && lower.startsWith("minecraft:")) {
-            p = PROFILES.get(lower.substring("minecraft:".length()));
-        }
-        if (p == null && !lower.contains(":")) {
-            p = PROFILES.get("minecraft:" + lower);
-        }
-        if (p == null) {
-            String alias = getModOrStructureAlias(lower);
-            if (alias != null) {
-                p = PROFILES.get(alias.toLowerCase(java.util.Locale.ROOT));
-            }
-        }
-        return p;
+        String lower = structureId.trim().toLowerCase(Locale.ROOT);
+        Profile p = lookupInLayer(USER_PROFILES, lower);
+        if (p != null) return p;
+        p = lookupInLayer(reloadProfiles, lower);
+        if (p != null) return p;
+        p = lookupInLayer(MOD_PROFILES, lower);
+        if (p != null) return p;
+        return lookupInLayer(BUILT_IN_DEFAULTS, lower);
+    }
+
+    public static boolean hasUserOverride(String structureId) {
+        if (structureId == null || structureId.isBlank()) return false;
+        return lookupInLayer(USER_PROFILES, structureId.trim().toLowerCase(Locale.ROOT)) != null;
     }
 
     public static boolean hasExplicitProfile(ResourceLocation structId) {
@@ -331,21 +465,7 @@ public final class StructureArenaProfiles {
 
     public static Profile getBuiltInProfile(String structureId) {
         if (structureId == null || structureId.isBlank()) return null;
-        String lower = structureId.trim().toLowerCase(java.util.Locale.ROOT);
-        Profile p = BUILT_IN_DEFAULTS.get(lower);
-        if (p == null && lower.startsWith("minecraft:")) {
-            p = BUILT_IN_DEFAULTS.get(lower.substring("minecraft:".length()));
-        }
-        if (p == null && !lower.contains(":")) {
-            p = BUILT_IN_DEFAULTS.get("minecraft:" + lower);
-        }
-        if (p == null) {
-            String alias = getModOrStructureAlias(lower);
-            if (alias != null) {
-                p = BUILT_IN_DEFAULTS.get(alias.toLowerCase(java.util.Locale.ROOT));
-            }
-        }
-        return p;
+        return lookupInLayer(BUILT_IN_DEFAULTS, structureId.trim().toLowerCase(Locale.ROOT));
     }
 
     public static boolean isBuiltIn(ResourceLocation structId) {
@@ -358,31 +478,13 @@ public final class StructureArenaProfiles {
 
     public static boolean unregister(String structureId) {
         if (structureId == null || structureId.isBlank()) return false;
-        String lower = structureId.trim().toLowerCase(java.util.Locale.ROOT);
+        String lower = structureId.trim().toLowerCase(Locale.ROOT);
         String alias = getModOrStructureAlias(lower);
-        String aliasLower = alias != null ? alias.toLowerCase(java.util.Locale.ROOT) : null;
+        String aliasLower = alias != null ? alias.toLowerCase(Locale.ROOT) : null;
 
-        Profile builtIn = BUILT_IN_DEFAULTS.get(lower);
-        boolean anyRemoved = false;
-        if (builtIn != null) {
-            Profile prev = PROFILES.put(lower, builtIn);
-            if (prev != null && !prev.equals(builtIn)) {
-                anyRemoved = true;
-            }
-        } else {
-            if (PROFILES.remove(lower) != null) anyRemoved = true;
-        }
-
+        boolean anyRemoved = USER_PROFILES.remove(lower) != null;
         if (aliasLower != null && !aliasLower.equals(lower)) {
-            Profile aliasBuiltIn = BUILT_IN_DEFAULTS.get(aliasLower);
-            if (aliasBuiltIn != null) {
-                Profile prevAlias = PROFILES.put(aliasLower, aliasBuiltIn);
-                if (prevAlias != null && !prevAlias.equals(aliasBuiltIn)) {
-                    anyRemoved = true;
-                }
-            } else {
-                if (PROFILES.remove(aliasLower) != null) anyRemoved = true;
-            }
+            anyRemoved |= USER_PROFILES.remove(aliasLower) != null;
         }
 
         if (anyRemoved) {
@@ -391,14 +493,21 @@ public final class StructureArenaProfiles {
         return anyRemoved;
     }
 
+    /**
+     * Clears sparse user profile overrides, restoring effective profiles to
+     * Reload -> Mod API -> Built-in defaults.
+     */
     public static void resetToBuiltInDefaults() {
-        PROFILES.clear();
-        PROFILES.putAll(BUILT_IN_DEFAULTS);
+        USER_PROFILES.clear();
         ArenaDetector.bumpConfigVersion();
     }
 
     public static Map<String, Profile> getAllProfiles() {
-        return Collections.unmodifiableMap(PROFILES);
+        Map<String, Profile> merged = new LinkedHashMap<>(BUILT_IN_DEFAULTS);
+        merged.putAll(MOD_PROFILES);
+        merged.putAll(reloadProfiles);
+        merged.putAll(USER_PROFILES);
+        return Collections.unmodifiableMap(merged);
     }
 
     public static void loadFromConfig(List<? extends String> entries) {
@@ -439,12 +548,10 @@ public final class StructureArenaProfiles {
             String token1 = parts[1].trim();
             ArenaShape detectedShape = ArenaShape.fromString(token1, null);
             if (detectedShape != null) {
-                // Shorthand format: id;shape;...
                 friendlyName = formatFriendlyName(structId);
                 shape = detectedShape;
                 nextIndex = 2;
             } else {
-                // Named format: id;friendlyName;shape;...
                 friendlyName = !token1.isEmpty() ? token1 : formatFriendlyName(structId);
                 if (parts.length > 2) {
                     shape = ArenaShape.fromString(parts[2].trim(), ArenaShape.SQUARE);
@@ -467,7 +574,6 @@ public final class StructureArenaProfiles {
         int customRx = 0;
         int customRz = 0;
 
-        // Partition trailing tokens into leading integer geometry tokens (up to 7) and border styling tokens
         int geomCount = 0;
         while (nextIndex + geomCount < parts.length && geomCount < 7) {
             String token = parts[nextIndex + geomCount].trim();
@@ -480,7 +586,6 @@ public final class StructureArenaProfiles {
             }
             try {
                 int parsed = Integer.parseInt(token);
-                // Bare decimal RGB colors (> 4096) belong to border styling tokens, not geometry parameters
                 if (parsed < 0 || parsed > 4096) {
                     break;
                 }
@@ -492,7 +597,6 @@ public final class StructureArenaProfiles {
 
         try {
             if (geomCount >= 5) {
-                // Full 3D specification: hEnter, hExit, vEnter, vExit, sky[, radiusX[, radiusZ]]
                 hEnter = Integer.parseInt(parts[nextIndex].trim());
                 hExit = Integer.parseInt(parts[nextIndex + 1].trim());
                 vEnter = Integer.parseInt(parts[nextIndex + 2].trim());
@@ -503,15 +607,12 @@ public final class StructureArenaProfiles {
                     customRz = geomCount >= 7 ? Integer.parseInt(parts[nextIndex + 6].trim()) : customRx;
                 }
             } else if (geomCount == 2) {
-                // Shorthand radius: radiusX, radiusZ
                 customRx = Integer.parseInt(parts[nextIndex].trim());
                 customRz = Integer.parseInt(parts[nextIndex + 1].trim());
             } else if (geomCount == 1) {
-                // Shorthand radius: radius
                 customRx = Integer.parseInt(parts[nextIndex].trim());
                 customRz = customRx;
             } else if (geomCount > 2) {
-                // Unexpected 3-4 integer tokens: consume first two as radii and warn
                 customRx = Integer.parseInt(parts[nextIndex].trim());
                 customRz = Integer.parseInt(parts[nextIndex + 1].trim());
                 Scme.LOGGER.warn("Custom structure '{}' has unexpected {} integer geometry tokens; interpreting first two as radii ({}x{})",
@@ -586,8 +687,8 @@ public final class StructureArenaProfiles {
         if (hasExplicitProfile(structId)) {
             return true;
         }
-        String namespace = structId.getNamespace().toLowerCase(java.util.Locale.ROOT);
-        String path = structId.getPath().toLowerCase(java.util.Locale.ROOT);
+        String namespace = structId.getNamespace().toLowerCase(Locale.ROOT);
+        String path = structId.getPath().toLowerCase(Locale.ROOT);
         if (namespace.contains("boss") || namespace.contains("cataclysm")) {
             return true;
         }
@@ -600,9 +701,9 @@ public final class StructureArenaProfiles {
 
     public static ArenaShape getDefaultFallbackShape() {
         try {
-            if (com.eldodoron.Scme.config.ScmeConfig.COMMON_SPEC.isLoaded()) {
+            if (com.eldodoron.scme.config.ScmeConfig.COMMON_SPEC.isLoaded()) {
                 return ArenaShape.fromString(
-                        com.eldodoron.Scme.config.ScmeConfig.BOSS_STRUCTURE_FALLBACK_SHAPE.get(),
+                        com.eldodoron.scme.config.ScmeConfig.BOSS_STRUCTURE_FALLBACK_SHAPE.get(),
                         ArenaShape.SQUARE
                 );
             }
@@ -618,7 +719,6 @@ public final class StructureArenaProfiles {
             return explicit;
         }
 
-        // Infer optimal shape from BoundingBox aspect ratio, structure name, or user-configured fallback
         int xSpan = box.getXSpan();
         int zSpan = box.getZSpan();
         String path = structId != null ? structId.getPath().toLowerCase() : "";
@@ -629,16 +729,16 @@ public final class StructureArenaProfiles {
         int verticalExitBuffer = 16;
         int extraSkyHeadroom = 20;
         try {
-            if (com.eldodoron.Scme.config.ScmeConfig.COMMON_SPEC.isLoaded()) {
+            if (com.eldodoron.scme.config.ScmeConfig.COMMON_SPEC.isLoaded()) {
                 defaultFallbackShape = ArenaShape.fromString(
-                        com.eldodoron.Scme.config.ScmeConfig.BOSS_STRUCTURE_FALLBACK_SHAPE.get(),
+                        com.eldodoron.scme.config.ScmeConfig.BOSS_STRUCTURE_FALLBACK_SHAPE.get(),
                         ArenaShape.SQUARE
                 );
-                int enterChunks = com.eldodoron.Scme.config.ScmeConfig.BOSS_STRUCTURE_ENTER_PADDING_CHUNKS.get();
+                int enterChunks = com.eldodoron.scme.config.ScmeConfig.BOSS_STRUCTURE_ENTER_PADDING_CHUNKS.get();
                 enterPaddingBlocks = enterChunks > 0 ? enterChunks * 16 : 2;
-                exitBufferBlocks = Math.max(8, com.eldodoron.Scme.config.ScmeConfig.BOSS_STRUCTURE_HYSTERESIS_BUFFER.get());
-                verticalExitBuffer = Math.clamp(com.eldodoron.Scme.config.ScmeConfig.BOSS_STRUCTURE_VERTICAL_EXIT_BUFFER.get(), 4, 64);
-                extraSkyHeadroom = Math.clamp(com.eldodoron.Scme.config.ScmeConfig.BOSS_STRUCTURE_EXTRA_SKY_HEADROOM.get(), 0, 128);
+                exitBufferBlocks = Math.max(8, com.eldodoron.scme.config.ScmeConfig.BOSS_STRUCTURE_HYSTERESIS_BUFFER.get());
+                verticalExitBuffer = Math.clamp(com.eldodoron.scme.config.ScmeConfig.BOSS_STRUCTURE_VERTICAL_EXIT_BUFFER.get(), 4, 64);
+                extraSkyHeadroom = Math.clamp(com.eldodoron.scme.config.ScmeConfig.BOSS_STRUCTURE_EXTRA_SKY_HEADROOM.get(), 0, 128);
             }
         } catch (Exception ignored) {
         }
@@ -677,7 +777,6 @@ public final class StructureArenaProfiles {
             BoundingBox box,
             int minChunkRadius
     ) {
-        String key = structId != null ? structId.toString() : "unknown:structure";
         boolean hasExplicitProfile = hasExplicitProfile(structId);
         Profile profile = getOrInferProfile(structId, box);
         BlockPos center = box.getCenter();
@@ -686,7 +785,6 @@ public final class StructureArenaProfiles {
         int centerBlockX = SectionPos.sectionToBlockCoord(cx, 8);
         int centerBlockZ = SectionPos.sectionToBlockCoord(cz, 8);
 
-        // Account for chunk-center quantization shift so the enter volume encompasses every block in the structure
         int maxDistX = Math.max(Math.abs(box.minX() - centerBlockX), Math.abs(box.maxX() - centerBlockX));
         int maxDistZ = Math.max(Math.abs(box.minZ() - centerBlockZ), Math.abs(box.maxZ() - centerBlockZ));
         int maxDist = Math.max(maxDistX, maxDistZ);
@@ -694,9 +792,9 @@ public final class StructureArenaProfiles {
         int extraChunkMargin = 0;
         if (!hasExplicitProfile) {
             try {
-                if (com.eldodoron.Scme.config.ScmeConfig.COMMON_SPEC.isLoaded()) {
+                if (com.eldodoron.scme.config.ScmeConfig.COMMON_SPEC.isLoaded()) {
                     extraChunkMargin = Math.clamp(
-                            com.eldodoron.Scme.config.ScmeConfig.BOSS_STRUCTURE_EXTRA_CHUNK_MARGIN.get(),
+                            com.eldodoron.scme.config.ScmeConfig.BOSS_STRUCTURE_EXTRA_CHUNK_MARGIN.get(),
                             0, 6
                     );
                 }
@@ -719,11 +817,9 @@ public final class StructureArenaProfiles {
             int r = Math.clamp((int) Math.ceil(maxDist / 16.0) + 1 + extraChunkMargin, minChunkRadius, 24);
             chunkRadiusX = r;
             chunkRadiusZ = r;
-            // For Manhattan distance |dx| + |dz| <= enterX, cover the structure's spans
             enterX = Math.max(20, maxDistX + maxDistZ / 2 + profile.horizontalEnterPaddingBlocks());
             enterZ = enterX;
         } else {
-            // SQUARE or CIRCLE
             int r = Math.clamp((int) Math.ceil(maxDist / 16.0) + extraChunkMargin, minChunkRadius, 24);
             chunkRadiusX = r;
             chunkRadiusZ = r;
@@ -747,7 +843,6 @@ public final class StructureArenaProfiles {
                 ? enterZ + profile.horizontalExitBufferBlocks()
                 : exitX;
 
-        // Vertical Y bounds from the structure BoundingBox
         int minBlockY = box.minY() - profile.verticalEnterPaddingBlocks();
         int maxBlockY = box.maxY() + profile.verticalEnterPaddingBlocks() + profile.extraSkyHeadroomBlocks();
 
@@ -770,7 +865,10 @@ public final class StructureArenaProfiles {
                 minBlockY,
                 maxBlockY,
                 profile.verticalExitBufferBlocks(),
-                false
+                false,
+                structId,
+                com.eldodoron.scme.api.ArenaVisuals.EMPTY,
+                Map.of()
         );
     }
 }

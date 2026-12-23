@@ -1,8 +1,8 @@
-package com.eldodoron.Scme.core;
+package com.eldodoron.scme.core;
 
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.network.C2SDismissedArenaActionPayload;
-import com.eldodoron.Scme.network.S2CDismissedArenasSyncPayload;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.network.C2SDismissedArenaActionPayload;
+import com.eldodoron.scme.network.S2CDismissedArenasSyncPayload;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.nbt.CompoundTag;

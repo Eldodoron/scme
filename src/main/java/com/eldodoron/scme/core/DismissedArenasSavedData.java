@@ -1,6 +1,6 @@
-package com.eldodoron.Scme.core;
+package com.eldodoron.scme.core;
 
-import com.eldodoron.Scme.Scme;
+import com.eldodoron.scme.Scme;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;

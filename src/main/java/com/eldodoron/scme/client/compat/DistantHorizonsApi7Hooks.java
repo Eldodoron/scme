@@ -1,4 +1,4 @@
-package com.eldodoron.Scme.client.compat;
+package com.eldodoron.scme.client.compat;
 
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeFogRenderEvent;

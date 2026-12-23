@@ -1,10 +1,10 @@
-package com.eldodoron.Scme.command;
+package com.eldodoron.scme.command;
 
-import com.eldodoron.Scme.core.ArenaActivationMode;
-import com.eldodoron.Scme.core.ArenaDetector;
-import com.eldodoron.Scme.core.ArenaLockManager;
-import com.eldodoron.Scme.core.ArenaZone;
-import com.eldodoron.Scme.core.StructureArenaProfiles;
+import com.eldodoron.scme.core.ArenaActivationMode;
+import com.eldodoron.scme.core.ArenaDetector;
+import com.eldodoron.scme.core.ArenaLockManager;
+import com.eldodoron.scme.core.ArenaZone;
+import com.eldodoron.scme.core.StructureArenaProfiles;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -29,10 +29,10 @@ public final class ArenaLockCommand {
     }
 
     public static boolean isCommandsEnabled(CommandSourceStack source) {
-        if (!com.eldodoron.Scme.config.ScmeConfig.COMMON_SPEC.isLoaded()) {
+        if (!com.eldodoron.scme.config.ScmeConfig.COMMON_SPEC.isLoaded()) {
             return false;
         }
-        return com.eldodoron.Scme.config.ScmeConfig.ENABLE_COMMANDS.get();
+        return com.eldodoron.scme.config.ScmeConfig.ENABLE_COMMANDS.get();
     }
 
     public static boolean hasOperatorOrOwnerPermission(CommandSourceStack src) {
@@ -95,18 +95,18 @@ public final class ArenaLockCommand {
                         .executes(ArenaLockCommand::captureDebugDump))
                 .then(Commands.literal("here")
                         .requires(ArenaLockCommand::hasOperatorOrOwnerPermission)
-                        .executes(ctx -> lockHere(ctx, 10, 10, com.eldodoron.Scme.core.ArenaShape.CIRCLE))
+                        .executes(ctx -> lockHere(ctx, 10, 10, com.eldodoron.scme.core.ArenaShape.CIRCLE))
                         .then(Commands.argument("radius", IntegerArgumentType.integer(2, 28))
                                 .executes(ctx -> {
                                     int r = IntegerArgumentType.getInteger(ctx, "radius");
-                                    return lockHere(ctx, r, r, com.eldodoron.Scme.core.ArenaShape.CIRCLE);
+                                    return lockHere(ctx, r, r, com.eldodoron.scme.core.ArenaShape.CIRCLE);
                                 })
                                 .then(Commands.argument("shape", StringArgumentType.word())
                                         .executes(ctx -> {
                                             int r = IntegerArgumentType.getInteger(ctx, "radius");
-                                            var shape = com.eldodoron.Scme.core.ArenaShape.fromString(
+                                            var shape = com.eldodoron.scme.core.ArenaShape.fromString(
                                                     StringArgumentType.getString(ctx, "shape"),
-                                                    com.eldodoron.Scme.core.ArenaShape.SQUARE
+                                                    com.eldodoron.scme.core.ArenaShape.SQUARE
                                             );
                                             return lockHere(ctx, r, r, shape);
                                         }))))
@@ -226,7 +226,7 @@ public final class ArenaLockCommand {
     }
 
     private static int setGlobalMode(CommandContext<CommandSourceStack> ctx, ArenaActivationMode.Mode mode) {
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveGlobalMode(mode);
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveGlobalMode(mode);
         refreshAllPlayers(ctx.getSource());
         ctx.getSource().sendSuccess(() -> Component.literal(
                 "[SCME] Global Activation Mode set to: " + mode.displayName() + " (" + mode.id() + ")"
@@ -246,7 +246,7 @@ public final class ArenaLockCommand {
         String areaId = raw.substring(0, lastSpace).trim();
         String modeStr = raw.substring(lastSpace + 1).trim();
         if ("reset".equalsIgnoreCase(modeStr) || "default".equalsIgnoreCase(modeStr)) {
-            com.eldodoron.Scme.config.ConfigPersistenceManager.saveTargetModeRule("area:" + areaId, null);
+            com.eldodoron.scme.config.ConfigPersistenceManager.saveTargetModeRule("area:" + areaId, null);
             refreshAllPlayers(ctx.getSource());
             ctx.getSource().sendSuccess(() -> Component.literal(
                     "[SCME] Cleared per-area mode override for '" + areaId + "'."
@@ -260,7 +260,7 @@ public final class ArenaLockCommand {
             ));
             return 0;
         }
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveTargetModeRule("area:" + areaId, mode);
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveTargetModeRule("area:" + areaId, mode);
         refreshAllPlayers(ctx.getSource());
         ctx.getSource().sendSuccess(() -> Component.literal(
                 "[SCME] Set area/structure '" + areaId + "' mode to: " + mode.displayName()
@@ -270,7 +270,7 @@ public final class ArenaLockCommand {
 
     private static int setModMode(CommandContext<CommandSourceStack> ctx, String modId, String modeStr) {
         if ("reset".equalsIgnoreCase(modeStr) || "default".equalsIgnoreCase(modeStr)) {
-            com.eldodoron.Scme.config.ConfigPersistenceManager.saveTargetModeRule("mod:" + modId, null);
+            com.eldodoron.scme.config.ConfigPersistenceManager.saveTargetModeRule("mod:" + modId, null);
             refreshAllPlayers(ctx.getSource());
             ctx.getSource().sendSuccess(() -> Component.literal(
                     "[SCME] Cleared per-mod mode override for '" + modId + "'."
@@ -284,7 +284,7 @@ public final class ArenaLockCommand {
             ));
             return 0;
         }
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveTargetModeRule("mod:" + modId, mode);
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveTargetModeRule("mod:" + modId, mode);
         refreshAllPlayers(ctx.getSource());
         ctx.getSource().sendSuccess(() -> Component.literal(
                 "[SCME] Set mod '" + modId + "' mode to: " + mode.displayName()
@@ -304,7 +304,7 @@ public final class ArenaLockCommand {
         String entityId = raw.substring(0, lastSpace).trim();
         String stateStr = raw.substring(lastSpace + 1).trim().toLowerCase();
         boolean enabled = !("disabled".equals(stateStr) || "off".equals(stateStr) || "false".equals(stateStr));
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveTargetModeRule("entity:" + entityId, enabled ? ArenaActivationMode.Mode.ALWAYS_ON_ENTER : ArenaActivationMode.Mode.DISABLED);
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveTargetModeRule("entity:" + entityId, enabled ? ArenaActivationMode.Mode.ALWAYS_ON_ENTER : ArenaActivationMode.Mode.DISABLED);
         refreshAllPlayers(ctx.getSource());
         ctx.getSource().sendSuccess(() -> Component.literal(
                 "[SCME] Boss entity trigger for '" + entityId + "': " + (enabled ? "ENABLED" : "DISABLED")
@@ -377,7 +377,7 @@ public final class ArenaLockCommand {
 
     private static int toggleDebugOverlay(CommandContext<CommandSourceStack> ctx) {
         if (FMLEnvironment.dist.isClient()) {
-            com.eldodoron.Scme.client.ClientCommandHandler.toggleDebugOverlay();
+            com.eldodoron.scme.client.ClientCommandHandler.toggleDebugOverlay();
         } else {
             ctx.getSource().sendSuccess(() -> Component.literal(
                     "[SCME] '/scme debug' toggles the client telemetry overlay (press F3 on client)."
@@ -388,7 +388,7 @@ public final class ArenaLockCommand {
 
     private static int toggleOutline(CommandContext<CommandSourceStack> ctx) {
         if (FMLEnvironment.dist.isClient()) {
-            com.eldodoron.Scme.client.ClientCommandHandler.toggleOutline();
+            com.eldodoron.scme.client.ClientCommandHandler.toggleOutline();
         } else {
             ctx.getSource().sendSuccess(() -> Component.literal(
                     "[SCME] '/scme outline' toggles the client 3D in-world outline overlay."
@@ -399,7 +399,7 @@ public final class ArenaLockCommand {
 
     private static int captureDebugDump(CommandContext<CommandSourceStack> ctx) {
         if (FMLEnvironment.dist.isClient()) {
-            com.eldodoron.Scme.client.ClientCommandHandler.captureDebugDump();
+            com.eldodoron.scme.client.ClientCommandHandler.captureDebugDump();
         } else {
             ctx.getSource().sendSuccess(() -> Component.literal(
                     "[SCME] Server-side status logged; run '/scme dump' on client for full client JSON+PNG capture."
@@ -412,7 +412,7 @@ public final class ArenaLockCommand {
             CommandContext<CommandSourceStack> ctx,
             int radiusX,
             int radiusZ,
-            com.eldodoron.Scme.core.ArenaShape shape
+            com.eldodoron.scme.core.ArenaShape shape
     ) {
         ServerPlayer player = ctx.getSource().getPlayer();
         if (player == null) return 0;
@@ -460,7 +460,7 @@ public final class ArenaLockCommand {
         ServerPlayer player = ctx.getSource().getPlayer();
         if (player == null) return 0;
 
-        var shape = com.eldodoron.Scme.core.ArenaShape.fromString(shapeStr, null);
+        var shape = com.eldodoron.scme.core.ArenaShape.fromString(shapeStr, null);
         if (shape == null) {
             ctx.getSource().sendFailure(Component.literal(
                     "Invalid shape '" + shapeStr + "'. Choose: circle, square, diamond, or rectangle."
@@ -473,7 +473,7 @@ public final class ArenaLockCommand {
         int rx = radiusX > 0 ? Math.max(2, radiusX) : defaultRadius;
         int rz;
 
-        if (shape == com.eldodoron.Scme.core.ArenaShape.RECTANGLE) {
+        if (shape == com.eldodoron.scme.core.ArenaShape.RECTANGLE) {
             rz = radiusZ > 0 ? Math.max(2, radiusZ) : (current != null ? current.chunkRadiusZ() : rx);
         } else {
             if (radiusZ > 0 && radiusZ != radiusX) {
@@ -544,7 +544,7 @@ public final class ArenaLockCommand {
                 exitBlocks,
                 false
         );
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveCustomArena(zone);
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveCustomArena(zone);
         player.serverLevel().getChunkSource().chunkMap.move(player);
 
         ctx.getSource().sendSuccess(() -> Component.literal(String.format(
@@ -555,7 +555,7 @@ public final class ArenaLockCommand {
     }
 
     private static int removeCustomArena(CommandContext<CommandSourceStack> ctx, String id) {
-        boolean removed = com.eldodoron.Scme.config.ConfigPersistenceManager.removeCustomArena(id);
+        boolean removed = com.eldodoron.scme.config.ConfigPersistenceManager.removeCustomArena(id);
         ServerPlayer player = ctx.getSource().getPlayer();
         if (player != null) {
             player.serverLevel().getChunkSource().chunkMap.move(player);
@@ -579,7 +579,7 @@ public final class ArenaLockCommand {
                 .sorted((a, b) -> a.structureId().compareToIgnoreCase(b.structureId()))
                 .forEach(p -> {
                     String radiusStr = p.customChunkRadiusX() > 0
-                            ? " | Radius: " + p.customChunkRadiusX() + (p.preferredShape() == com.eldodoron.Scme.core.ArenaShape.RECTANGLE ? "x" + p.customChunkRadiusZ() : "")
+                            ? " | Radius: " + p.customChunkRadiusX() + (p.preferredShape() == com.eldodoron.scme.core.ArenaShape.RECTANGLE ? "x" + p.customChunkRadiusZ() : "")
                             : " | Auto-Fit";
                     sb.append("  - ").append(p.structureId())
                             .append(" -> ").append(p.friendlyName())
@@ -606,10 +606,10 @@ public final class ArenaLockCommand {
             int radiusX,
             int radiusZ
     ) {
-        var shape = com.eldodoron.Scme.core.ArenaShape.fromString(shapeStr, com.eldodoron.Scme.core.ArenaShape.SQUARE);
+        var shape = com.eldodoron.scme.core.ArenaShape.fromString(shapeStr, com.eldodoron.scme.core.ArenaShape.SQUARE);
         int rx = radiusX > 0 ? Math.max(2, radiusX) : 0;
         int rz;
-        if (shape == com.eldodoron.Scme.core.ArenaShape.RECTANGLE) {
+        if (shape == com.eldodoron.scme.core.ArenaShape.RECTANGLE) {
             rz = radiusZ > 0 ? Math.max(2, radiusZ) : rx;
         } else {
             if (radiusZ > 0 && radiusZ != radiusX) {
@@ -635,11 +635,11 @@ public final class ArenaLockCommand {
                 rx,
                 rz
         );
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveStructureProfile(profile);
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveStructureProfile(profile);
         refreshAllPlayers(ctx.getSource());
 
         String rMsg = rx > 0
-                ? (shape == com.eldodoron.Scme.core.ArenaShape.RECTANGLE ? " (Radius: " + rx + "x" + rz + ")" : " (Radius: " + rx + ")")
+                ? (shape == com.eldodoron.scme.core.ArenaShape.RECTANGLE ? " (Radius: " + rx + "x" + rz + ")" : " (Radius: " + rx + ")")
                 : " (Auto-Fit BoundingBox)";
         ctx.getSource().sendSuccess(() -> Component.literal(String.format(
                 java.util.Locale.ROOT,
@@ -650,7 +650,7 @@ public final class ArenaLockCommand {
     }
 
     private static int removeCustomStructure(CommandContext<CommandSourceStack> ctx, String structureId) {
-        boolean removed = com.eldodoron.Scme.config.ConfigPersistenceManager.removeStructureProfile(structureId);
+        boolean removed = com.eldodoron.scme.config.ConfigPersistenceManager.removeStructureProfile(structureId);
         refreshAllPlayers(ctx.getSource());
         if (removed) {
             ctx.getSource().sendSuccess(() -> Component.literal(

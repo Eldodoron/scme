@@ -1,10 +1,10 @@
-package com.eldodoron.Scme.network;
+package com.eldodoron.scme.network;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.core.ArenaLockManager;
-import com.eldodoron.Scme.core.ArenaZone;
-import com.eldodoron.Scme.core.DismissedArenaEntry;
-import com.eldodoron.Scme.core.PlayerDismissedArenas;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.core.ArenaLockManager;
+import com.eldodoron.scme.core.ArenaZone;
+import com.eldodoron.scme.core.DismissedArenaEntry;
+import com.eldodoron.scme.core.PlayerDismissedArenas;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;

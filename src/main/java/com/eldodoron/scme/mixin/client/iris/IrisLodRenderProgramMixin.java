@@ -1,6 +1,6 @@
-package com.eldodoron.Scme.mixin.client.iris;
+package com.eldodoron.scme.mixin.client.iris;
 
-import com.eldodoron.Scme.client.compat.DistantHorizonsCompat;
+import com.eldodoron.scme.client.compat.DistantHorizonsCompat;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL20C;
 import org.spongepowered.asm.mixin.Mixin;

@@ -1,8 +1,12 @@
-package com.eldodoron.Scme.core;
+package com.eldodoron.scme.core;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.api.ScmeApi;
-import com.eldodoron.Scme.config.ScmeConfig;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.api.ArenaContext;
+import com.eldodoron.scme.api.BossState;
+import com.eldodoron.scme.api.BossStateProvider;
+import com.eldodoron.scme.api.ReleaseReason;
+import com.eldodoron.scme.api.ScmeApi;
+import com.eldodoron.scme.config.ScmeConfig;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -24,8 +28,10 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.AABB;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,9 +53,13 @@ public final class ArenaDetector {
     public static final int MAX_CACHED_STRUCTURE_BOXES = 512;
     private static final long BOSS_RETENTION_POLL_INTERVAL_TICKS = 10L;
 
-    /** Arenas registered programmatically via {@link ScmeApi#registerArena} or runtime calls; preserved across config reloads. */
+    /** Layer: JVM / Mod-lifetime static arenas registered via {@link ScmeApi#registerModArena}; preserved across reloads and server stops. */
+    private static final Map<String, ArenaZone> MOD_ARENAS = new ConcurrentHashMap<>();
+    /** Layer: Reload-scoped static arenas (Datapack JSON + {@code ScmeReloadEvent} / KubeJS); atomically replaced on reload. */
+    private static volatile Map<String, ArenaZone> reloadArenas = Map.of();
+    /** Layer: Runtime / World-scoped static arenas registered via {@link ScmeApi#registerArena}; cleared on {@code ServerStoppedEvent}. */
     private static final Map<String, ArenaZone> API_CUSTOM_ARENAS = new ConcurrentHashMap<>();
-    /** Immutable snapshot of arenas loaded from TOML/JSON configuration; atomically swapped on reload without touching API registrations. */
+    /** Layer: Sparse user config arenas loaded from TOML/JSON; atomically swapped on config reload. */
     private static volatile Map<String, ArenaZone> configCustomArenas = Map.of();
     private static final Object CONFIG_ARENAS_LOCK = new Object();
 
@@ -62,7 +72,16 @@ public final class ArenaDetector {
                 }
             }
     );
-    private static final Map<ResourceLocation, ScmeApi.DynamicArenaProvider> DYNAMIC_PROVIDERS = new ConcurrentHashMap<>();
+
+    public record PrioritizedProvider(ResourceLocation id, int priority, ScmeApi.DynamicArenaProvider provider) {}
+
+    private static final Map<ResourceLocation, PrioritizedProvider> DYNAMIC_PROVIDER_MAP = new ConcurrentHashMap<>();
+    private static volatile List<PrioritizedProvider> sortedDynamicProviders = List.of();
+    private static final Object PROVIDER_SORT_LOCK = new Object();
+
+    private static final Map<ResourceLocation, BossStateProvider> BOSS_STATE_PROVIDER_MAP = new ConcurrentHashMap<>();
+    private static volatile List<Map.Entry<ResourceLocation, BossStateProvider>> sortedBossStateProviders = List.of();
+    private static final Object BOSS_PROVIDER_SORT_LOCK = new Object();
     private static final AtomicLong CONFIG_VERSION = new AtomicLong(1L);
     private static final Map<UUID, Long> LAST_REFRESHED_CONFIG_VERSION = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_BOSS_RETENTION_CHECK_TICK = new ConcurrentHashMap<>();
@@ -146,6 +165,57 @@ public final class ArenaDetector {
         return ACTIVE_STRUCTURE_BOXES.size();
     }
 
+    public static void registerModArena(ArenaZone zone) {
+        if (zone != null) {
+            MOD_ARENAS.put(zone.id(), zone);
+            bumpConfigVersion();
+        }
+    }
+
+    public static boolean unregisterModArena(String id) {
+        if (id != null && MOD_ARENAS.remove(id) != null) {
+            bumpConfigVersion();
+            return true;
+        }
+        return false;
+    }
+
+    public static void clearModArenas() {
+        if (!MOD_ARENAS.isEmpty()) {
+            MOD_ARENAS.clear();
+            bumpConfigVersion();
+        }
+    }
+
+    public static void replaceReloadArenas(Collection<ArenaZone> zones) {
+        if (zones == null || zones.isEmpty()) {
+            reloadArenas = Map.of();
+        } else {
+            Map<String, ArenaZone> staged = new LinkedHashMap<>();
+            for (ArenaZone z : zones) {
+                if (z != null && !z.id().isBlank()) {
+                    staged.put(z.id(), z);
+                }
+            }
+            reloadArenas = staged.isEmpty() ? Map.of() : Collections.unmodifiableMap(staged);
+        }
+        bumpConfigVersion();
+    }
+
+    public static void clearReloadArenas() {
+        if (!reloadArenas.isEmpty()) {
+            reloadArenas = Map.of();
+            bumpConfigVersion();
+        }
+    }
+
+    public static void clearRuntimeArenas() {
+        if (!API_CUSTOM_ARENAS.isEmpty()) {
+            API_CUSTOM_ARENAS.clear();
+            bumpConfigVersion();
+        }
+    }
+
     public static void registerCustomArena(ArenaZone zone) {
         if (zone != null) {
             API_CUSTOM_ARENAS.put(zone.id(), zone);
@@ -224,39 +294,208 @@ public final class ArenaDetector {
             }
         }
         if (removedApi || removedCfg) {
+            ArenaLockManager.releasePlayersInArena(id, ReleaseReason.ARENA_REMOVED);
             bumpConfigVersion();
             return true;
         }
         return false;
     }
 
-    private static ArenaZone findCustomArena(String id) {
+    /**
+     * Resolves a static arena by ID following data precedence:
+     * Sparse User Config -> Runtime API -> Reload (Datapack/KubeJS) -> Mod API.
+     */
+    public static ArenaZone findCustomArena(String id) {
         if (id == null) return null;
         ArenaZone cfg = configCustomArenas.get(id);
-        return cfg != null ? cfg : API_CUSTOM_ARENAS.get(id);
+        if (cfg != null) return cfg;
+        ArenaZone runtime = API_CUSTOM_ARENAS.get(id);
+        if (runtime != null) return runtime;
+        ArenaZone reload = reloadArenas.get(id);
+        if (reload != null) return reload;
+        return MOD_ARENAS.get(id);
     }
 
+    /**
+     * Updates an existing static arena in-place if present in runtime, reload, config, or mod layers.
+     */
+    public static boolean updateStaticArenaInPlace(String instanceId, ArenaZone updated) {
+        if (instanceId == null || updated == null) {
+            return false;
+        }
+        boolean modified = false;
+        if (API_CUSTOM_ARENAS.containsKey(instanceId)) {
+            API_CUSTOM_ARENAS.put(instanceId, updated);
+            modified = true;
+        }
+        if (MOD_ARENAS.containsKey(instanceId)) {
+            MOD_ARENAS.put(instanceId, updated);
+            modified = true;
+        }
+        Map<String, ArenaZone> currentReload = reloadArenas;
+        if (currentReload.containsKey(instanceId)) {
+            Map<String, ArenaZone> nextReload = new LinkedHashMap<>(currentReload);
+            nextReload.put(instanceId, updated);
+            reloadArenas = Collections.unmodifiableMap(nextReload);
+            modified = true;
+        }
+        synchronized (CONFIG_ARENAS_LOCK) {
+            if (configCustomArenas.containsKey(instanceId)) {
+                Map<String, ArenaZone> nextCfg = new LinkedHashMap<>(configCustomArenas);
+                nextCfg.put(instanceId, updated);
+                configCustomArenas = Collections.unmodifiableMap(nextCfg);
+                modified = true;
+            }
+        }
+        if (modified) {
+            bumpConfigVersion();
+        }
+        return modified;
+    }
+
+    /**
+     * Returns all static arenas in deterministic spatial overlap order
+     * (Runtime -> Reload -> User Config -> Mod API), while applying sparse user config
+     * data overrides to matching IDs.
+     */
     public static Collection<ArenaZone> getCustomArenas() {
         ensureConfigArenasLoaded();
         Map<String, ArenaZone> cfgSnapshot = configCustomArenas;
-        boolean apiEmpty = API_CUSTOM_ARENAS.isEmpty();
-        boolean cfgEmpty = cfgSnapshot.isEmpty();
-        if (apiEmpty && cfgEmpty) {
+        Map<String, ArenaZone> reloadSnapshot = reloadArenas;
+        if (API_CUSTOM_ARENAS.isEmpty() && reloadSnapshot.isEmpty() && cfgSnapshot.isEmpty() && MOD_ARENAS.isEmpty()) {
             return Collections.emptyList();
         }
-        if (apiEmpty) {
-            return cfgSnapshot.values();
+        Map<String, ArenaZone> ordered = new LinkedHashMap<>();
+        // Spatial priority order: Runtime -> Reload -> User Config -> Mod API
+        // Data override rule: if User Config defines the same ID, its definition wins for that ID.
+        for (Map.Entry<String, ArenaZone> e : API_CUSTOM_ARENAS.entrySet()) {
+            ordered.put(e.getKey(), cfgSnapshot.getOrDefault(e.getKey(), e.getValue()));
         }
-        if (cfgEmpty) {
-            return Collections.unmodifiableCollection(API_CUSTOM_ARENAS.values());
+        for (Map.Entry<String, ArenaZone> e : reloadSnapshot.entrySet()) {
+            ordered.putIfAbsent(e.getKey(), cfgSnapshot.getOrDefault(e.getKey(), e.getValue()));
         }
-        Map<String, ArenaZone> combined = new LinkedHashMap<>(API_CUSTOM_ARENAS);
-        combined.putAll(cfgSnapshot);
-        return Collections.unmodifiableCollection(combined.values());
+        for (Map.Entry<String, ArenaZone> e : cfgSnapshot.entrySet()) {
+            ordered.putIfAbsent(e.getKey(), e.getValue());
+        }
+        for (Map.Entry<String, ArenaZone> e : MOD_ARENAS.entrySet()) {
+            ordered.putIfAbsent(e.getKey(), cfgSnapshot.getOrDefault(e.getKey(), e.getValue()));
+        }
+        return Collections.unmodifiableCollection(ordered.values());
     }
 
     public static void registerProvider(ResourceLocation id, ScmeApi.DynamicArenaProvider provider) {
-        DYNAMIC_PROVIDERS.put(id, provider);
+        registerProvider(id, 0, provider);
+    }
+
+    public static void registerProvider(ResourceLocation id, int priority, ScmeApi.DynamicArenaProvider provider) {
+        if (id == null || provider == null) {
+            return;
+        }
+        synchronized (PROVIDER_SORT_LOCK) {
+            DYNAMIC_PROVIDER_MAP.put(id, new PrioritizedProvider(id, priority, provider));
+            rebuildSortedProvidersLocked();
+        }
+    }
+
+    public static boolean unregisterProvider(ResourceLocation id) {
+        if (id == null) {
+            return false;
+        }
+        synchronized (PROVIDER_SORT_LOCK) {
+            boolean removed = DYNAMIC_PROVIDER_MAP.remove(id) != null;
+            if (removed) {
+                rebuildSortedProvidersLocked();
+            }
+            return removed;
+        }
+    }
+
+    public static void clearProviders() {
+        synchronized (PROVIDER_SORT_LOCK) {
+            DYNAMIC_PROVIDER_MAP.clear();
+            sortedDynamicProviders = List.of();
+        }
+    }
+
+    public static List<PrioritizedProvider> getOrderedProviders() {
+        return sortedDynamicProviders;
+    }
+
+    private static void rebuildSortedProvidersLocked() {
+        List<PrioritizedProvider> list = new ArrayList<>(DYNAMIC_PROVIDER_MAP.values());
+        list.sort(Comparator.comparingInt(PrioritizedProvider::priority).reversed()
+                .thenComparing(p -> p.id().toString()));
+        sortedDynamicProviders = List.copyOf(list);
+    }
+
+    public static void registerBossStateProvider(ResourceLocation id, BossStateProvider provider) {
+        if (id == null || provider == null) {
+            return;
+        }
+        synchronized (BOSS_PROVIDER_SORT_LOCK) {
+            BOSS_STATE_PROVIDER_MAP.put(id, provider);
+            rebuildSortedBossProvidersLocked();
+        }
+    }
+
+    public static boolean unregisterBossStateProvider(ResourceLocation id) {
+        if (id == null) {
+            return false;
+        }
+        synchronized (BOSS_PROVIDER_SORT_LOCK) {
+            boolean removed = BOSS_STATE_PROVIDER_MAP.remove(id) != null;
+            if (removed) {
+                rebuildSortedBossProvidersLocked();
+            }
+            return removed;
+        }
+    }
+
+    public static void clearBossStateProviders() {
+        synchronized (BOSS_PROVIDER_SORT_LOCK) {
+            BOSS_STATE_PROVIDER_MAP.clear();
+            sortedBossStateProviders = List.of();
+        }
+    }
+
+    private static void rebuildSortedBossProvidersLocked() {
+        List<Map.Entry<ResourceLocation, BossStateProvider>> list = new ArrayList<>(BOSS_STATE_PROVIDER_MAP.entrySet());
+        list.sort(Comparator.comparing(e -> e.getKey().toString()));
+        sortedBossStateProviders = List.copyOf(list);
+    }
+
+    /**
+     * Evaluates registered {@link BossStateProvider}s in deterministic {@link ResourceLocation} order.
+     * Priority when multiple providers claim an entity: {@code DEFEATED > ACTIVE > DORMANT > NOT_MATCHED}.
+     */
+    public static BossState evaluateBossState(LivingEntity entity, ArenaContext context) {
+        if (entity == null) {
+            return BossState.NOT_MATCHED;
+        }
+        List<Map.Entry<ResourceLocation, BossStateProvider>> providers = sortedBossStateProviders;
+        if (providers.isEmpty()) {
+            return BossState.NOT_MATCHED;
+        }
+        BossState best = BossState.NOT_MATCHED;
+        for (Map.Entry<ResourceLocation, BossStateProvider> entry : providers) {
+            try {
+                BossState state = entry.getValue().evaluate(entity, context);
+                if (state == null || state == BossState.NOT_MATCHED) {
+                    continue;
+                }
+                if (state == BossState.DEFEATED) {
+                    return BossState.DEFEATED;
+                }
+                if (state == BossState.ACTIVE) {
+                    best = BossState.ACTIVE;
+                } else if (state == BossState.DORMANT && best == BossState.NOT_MATCHED) {
+                    best = BossState.DORMANT;
+                }
+            } catch (Exception e) {
+                Scme.LOGGER.error("Error in BossStateProvider {}", entry.getKey(), e);
+            }
+        }
+        return best;
     }
 
     private static final AtomicBoolean IS_RELOADING_CONFIG = new AtomicBoolean(false);
@@ -300,7 +539,7 @@ public final class ArenaDetector {
                 }
 
                 // Reconcile structures & JSON arenas into staged before atomic publish
-                List<ArenaZone> reconciledArenas = com.eldodoron.Scme.config.ConfigPersistenceManager.reconcileAllOnLoadReturningArenas();
+                List<ArenaZone> reconciledArenas = com.eldodoron.scme.config.ConfigPersistenceManager.reconcileAllOnLoadReturningArenas();
                 for (ArenaZone reconciled : reconciledArenas) {
                     if (reconciled != null) {
                         staged.put(reconciled.id(), reconciled);
@@ -381,6 +620,67 @@ public final class ArenaDetector {
     }
 
     /**
+     * Checks whether {@code previousLock} should be retained when a {@code PreEnter} listener
+     * vetoes a transition to a different candidate arena, preventing false release of an arena
+     * the player is still validly inside.
+     */
+    public static boolean canRetainPreviousLockAfterPreEnterVeto(
+            ServerPlayer player,
+            ArenaZone previousLock,
+            ArenaZone manualOverride
+    ) {
+        if (player == null || previousLock == null || !isModEnabled()) {
+            return false;
+        }
+        ServerLevel level = player.serverLevel();
+        ResourceLocation dim = level.dimension().location();
+        double px = player.getX();
+        double py = player.getY();
+        double pz = player.getZ();
+        long tick = getServerTick(level);
+        if (!canRetainPreviousLockInBounds(player.getUUID(), previousLock, manualOverride, dim, px, py, pz, tick)) {
+            return false;
+        }
+        if (previousLock.manualLock()) {
+            return true;
+        }
+        if (PlayerDismissedArenas.isDismissed(player.getUUID(), dim, previousLock.id())) {
+            return false;
+        }
+        if (EntityBoundArenaManager.isEntityBoundInstanceId(previousLock.id())) {
+            return EntityBoundArenaManager.isEntityBoundZoneAlive(previousLock.id(), level, player);
+        }
+        String structId = extractStructureIdFromZone(previousLock);
+        String modNs = extractModNamespaceFromZone(previousLock, structId);
+        return ArenaActivationMode.resolveEffectiveMode(previousLock.id(), structId, modNs) != ArenaActivationMode.Mode.DISABLED;
+    }
+
+    /**
+     * Pure geometric/manual check used by {@link #canRetainPreviousLockAfterPreEnterVeto}.
+     */
+    public static boolean canRetainPreviousLockInBounds(
+            UUID playerUuid,
+            ArenaZone previousLock,
+            ArenaZone manualOverride,
+            ResourceLocation dimId,
+            double px,
+            double py,
+            double pz,
+            long currentTick
+    ) {
+        if (previousLock == null || dimId == null || !previousLock.dimensionId().equals(dimId)) {
+            return false;
+        }
+        if (previousLock.manualLock()) {
+            return manualOverride != null
+                    && manualOverride.id().equals(previousLock.id())
+                    && manualOverride.dimensionId().equals(dimId)
+                    && manualOverride.shouldStayActive(px, py, pz);
+        }
+        return ArenaVetoTracker.shouldStayActiveWithGrace(playerUuid, previousLock, px, py, pz, currentTick);
+    }
+
+    /**
      * Evaluates the target {@link ArenaZone} for a player given their current lock state.
      */
     public static Optional<ArenaZone> detectArena(ServerPlayer player, ArenaZone currentLock, ArenaZone manualOverride) {
@@ -399,8 +699,11 @@ public final class ArenaDetector {
         double px = player.getX();
         double py = player.getY();
         double pz = player.getZ();
+        long serverTick = getServerTick(level);
 
-        // Check manual lock override
+        ArenaVetoTracker.pruneExitedVetoes(player.getUUID(), dimId, px, py, pz);
+
+        // 1. Spatial Priority Tier 1: Manual Lock Override
         if (manualOverride != null) {
             if (shouldRetainManualOrAutoLock(null, manualOverride, dimId, px, py, pz)) {
                 return Optional.of(manualOverride);
@@ -409,17 +712,36 @@ public final class ArenaDetector {
             }
         }
 
-        // Check active arena lock and hysteresis boundaries (Retention).
+        // 2. Check active arena lock and hysteresis boundaries (Retention, including ShrinkPolicy.GRACE_BOUNDARY).
         // Manual locks are managed exclusively by manualOverride above so clearing/toggling them releases immediately.
-        if (shouldRetainManualOrAutoLock(currentLock, null, dimId, px, py, pz)
+        boolean currentInBounds = currentLock != null
+                && !currentLock.manualLock()
+                && currentLock.dimensionId().equals(dimId)
+                && ArenaVetoTracker.shouldStayActiveWithGrace(player.getUUID(), currentLock, px, py, pz, serverTick);
+        if (currentInBounds
                 && !PlayerDismissedArenas.isDismissed(player.getUUID(), dimId, currentLock.id())) {
+            // Allow a newly bound/higher-priority Entity-Bound arena to preempt non-entity-bound locks
+            if (!EntityBoundArenaManager.isEntityBoundInstanceId(currentLock.id())) {
+                Optional<ArenaZone> entityBoundPreempt = EntityBoundArenaManager.findActivatingArena(player, level, dimId, px, py, pz);
+                if (entityBoundPreempt.isPresent()
+                        && !PlayerDismissedArenas.isDismissed(player.getUUID(), dimId, entityBoundPreempt.get().id())) {
+                    return entityBoundPreempt;
+                }
+            } else {
+                // Retained entity-bound arena: must still be bound and alive (not defeated/unloaded)
+                EntityBoundArenaManager.BoundEntry boundEntry = EntityBoundArenaManager.getByInstanceId(currentLock.id());
+                if (boundEntry == null || !EntityBoundArenaManager.isEntityBoundZoneAlive(currentLock.id(), level, player)) {
+                    return Optional.empty();
+                }
+                return Optional.of(boundEntry.currentZone());
+            }
+
             String structId = extractStructureIdFromZone(currentLock);
             String modNs = extractModNamespaceFromZone(currentLock, structId);
             ArenaActivationMode.Mode mode = ArenaActivationMode.resolveEffectiveMode(currentLock.id(), structId, modNs);
             if (mode != ArenaActivationMode.Mode.DISABLED) {
                 UUID playerUuid = player.getUUID();
                 if (mode == ArenaActivationMode.Mode.BOSS_ONLY) {
-                    long serverTick = getServerTick(level);
                     Long lastCheck = LAST_BOSS_RETENTION_CHECK_TICK.get(playerUuid);
                     if (lastCheck == null || (serverTick - lastCheck) >= BOSS_RETENTION_POLL_INTERVAL_TICKS || serverTick < lastCheck) {
                         LAST_BOSS_RETENTION_CHECK_TICK.put(playerUuid, serverTick);
@@ -439,13 +761,44 @@ public final class ArenaDetector {
             }
         }
 
-        // Check custom registered arenas (both config-loaded and programmatic API arenas)
+        // 3. Spatial Priority Tier 2: Entity-Bound Active Arenas
+        Optional<ArenaZone> entityBound = EntityBoundArenaManager.findActivatingArena(player, level, dimId, px, py, pz);
+        if (entityBound.isPresent()) {
+            ArenaZone boundZone = entityBound.get();
+            String boundProfile = boundZone.profileId() != null ? boundZone.profileId().toString() : null;
+            String boundNs = boundZone.profileId() != null ? boundZone.profileId().getNamespace() : "entity_bound";
+            ArenaActivationMode.Mode boundMode = ArenaActivationMode.resolveEffectiveMode(boundZone.id(), boundProfile, boundNs);
+            if (boundMode != ArenaActivationMode.Mode.DISABLED
+                    && !PlayerDismissedArenas.isDismissed(player.getUUID(), dimId, boundZone.id())) {
+                return entityBound;
+            }
+        }
+
+        // 4. Spatial Priority Tier 3: Dynamic Providers (priority desc, then ResourceLocation asc)
+        for (PrioritizedProvider entry : sortedDynamicProviders) {
+            try {
+                Optional<ArenaZone> result = entry.provider().apply(player, currentLock);
+                if (result != null && result.isPresent()) {
+                    ArenaZone provided = result.get();
+                    if (provided.manualLock()
+                            || !PlayerDismissedArenas.isDismissed(player.getUUID(), provided.dimensionId(), provided.id())) {
+                        return result;
+                    }
+                }
+            } catch (Exception e) {
+                Scme.LOGGER.error("Error in custom DynamicArenaProvider {}", entry.id(), e);
+            }
+        }
+
+        // 5. Spatial Priority Tier 4: Static Arenas (Runtime -> Reload -> User Config -> Mod API)
         for (ArenaZone zone : getCustomArenas()) {
             if (zone.dimensionId().equals(dimId) && zone.shouldActivate(px, py, pz)) {
                 if (PlayerDismissedArenas.isDismissed(player.getUUID(), dimId, zone.id())) {
                     continue;
                 }
-                ArenaActivationMode.Mode mode = ArenaActivationMode.resolveEffectiveMode(zone.id(), zone.id(), "custom");
+                String zoneProfile = zone.profileId() != null ? zone.profileId().toString() : zone.id();
+                String zoneNs = zone.profileId() != null ? zone.profileId().getNamespace() : "custom";
+                ArenaActivationMode.Mode mode = ArenaActivationMode.resolveEffectiveMode(zone.id(), zoneProfile, zoneNs);
                 if (mode == ArenaActivationMode.Mode.DISABLED) {
                     continue;
                 }
@@ -456,37 +809,15 @@ public final class ArenaDetector {
             }
         }
 
-        // Check End dimension built-in detectors
+        // 6. Spatial Priority Tier 5: Built-in Dimension & Structure Detectors
         if (level.dimension().equals(Level.END)) {
             if (isDetectMainEndIsland()
                     && !PlayerDismissedArenas.isDismissed(player.getUUID(), dimId, "end_main_island")) {
                 ArenaActivationMode.Mode mode = ArenaActivationMode.resolveEffectiveMode("end_main_island", "minecraft:end_main_island", "minecraft");
                 if (mode != ArenaActivationMode.Mode.DISABLED) {
-                    int chunkRadius = getMainEndChunkRadius();
-                    int enterBlocks = getMainEndEnterRadius();
-                    int exitBlocks = getMainEndExitRadius();
                     StructureArenaProfiles.Profile endProf = StructureArenaProfiles.getProfile("end_main_island");
-                    int endSky = endProf != null ? endProf.extraSkyHeadroomBlocks() : 20;
-                    int endMaxY = 236 + endSky;
-                    int endVExit = endProf != null ? endProf.verticalExitBufferBlocks() : 12;
-                    ArenaZone mainEndIsland = new ArenaZone(
-                            "end_main_island",
-                            "Main End Island",
-                            dimId,
-                            0,
-                            0,
-                            chunkRadius,
-                            chunkRadius,
-                            ArenaShape.CIRCLE,
-                            enterBlocks,
-                            enterBlocks,
-                            exitBlocks,
-                            exitBlocks,
-                            0,
-                            endMaxY,
-                            endVExit,
-                            false
-                    );
+                    ArenaZone mainEndIsland = buildEndMainIslandZone(dimId, endProf, com.eldodoron.scme.api.ArenaVisuals.EMPTY, Map.of());
+                    int enterBlocks = mainEndIsland.enterRadiusBlocks();
                     if (mainEndIsland.shouldActivate(px, py, pz)) {
                         if (mode == ArenaActivationMode.Mode.ALWAYS_ON_ENTER
                                 || hasActiveBossNearWithGrace(player, level, "end_main_island", enterBlocks + 32)) {
@@ -505,33 +836,12 @@ public final class ArenaDetector {
                     if (!PlayerDismissedArenas.isDismissed(player.getUUID(), dimId, zoneId)) {
                         ArenaActivationMode.Mode mode = ArenaActivationMode.resolveEffectiveMode(zoneId, "draconicevolution:chaos_island", "draconicevolution");
                         if (mode != ArenaActivationMode.Mode.DISABLED) {
-                            int chunkRadius = getChaosIslandChunkRadius();
-                            int enterBlocks = getChaosIslandEnterRadius();
-                            int exitBlocks = getChaosIslandExitRadius();
-                            int centerChunkX = SectionPos.blockToSectionCoord(gridX);
-                            int centerChunkZ = SectionPos.blockToSectionCoord(gridZ);
                             StructureArenaProfiles.Profile chaosProf = StructureArenaProfiles.getProfile("draconicevolution:chaos_island");
-                            int chaosSky = chaosProf != null ? chaosProf.extraSkyHeadroomBlocks() : 24;
-                            int chaosMaxY = 232 + chaosSky;
-                            int chaosVExit = chaosProf != null ? chaosProf.verticalExitBufferBlocks() : 16;
-                            ArenaZone chaosIsland = new ArenaZone(
-                                    zoneId,
-                                    "Chaos Island (" + gridX + ", " + gridZ + ")",
-                                    dimId,
-                                    centerChunkX,
-                                    centerChunkZ,
-                                    chunkRadius,
-                                    chunkRadius,
-                                    ArenaShape.CIRCLE,
-                                    enterBlocks,
-                                    enterBlocks,
-                                    exitBlocks,
-                                    exitBlocks,
-                                    0,
-                                    chaosMaxY,
-                                    chaosVExit,
-                                    false
+                            ArenaZone chaosIsland = buildChaosIslandZone(
+                                    dimId, zoneId, gridX, gridZ, chaosProf,
+                                    com.eldodoron.scme.api.ArenaVisuals.EMPTY, Map.of()
                             );
+                            int enterBlocks = chaosIsland.enterRadiusBlocks();
                             if (chaosIsland.shouldActivate(px, py, pz)) {
                                 if (mode == ArenaActivationMode.Mode.ALWAYS_ON_ENTER
                                         || hasActiveBossNearWithGrace(player, level, zoneId, enterBlocks + 32)) {
@@ -549,22 +859,6 @@ public final class ArenaDetector {
             Optional<ArenaZone> bossStructureZone = detectActiveBossStructureArena(player, level, dimId, px, py, pz);
             if (bossStructureZone.isPresent()) {
                 return bossStructureZone;
-            }
-        }
-
-        // Third-party API providers
-        for (ScmeApi.DynamicArenaProvider provider : DYNAMIC_PROVIDERS.values()) {
-            try {
-                Optional<ArenaZone> result = provider.apply(player, currentLock);
-                if (result.isPresent()) {
-                    ArenaZone provided = result.get();
-                    if (provided.manualLock()
-                            || !PlayerDismissedArenas.isDismissed(player.getUUID(), provided.dimensionId(), provided.id())) {
-                        return result;
-                    }
-                }
-            } catch (Exception e) {
-                Scme.LOGGER.error("Error in custom DynamicArenaProvider", e);
             }
         }
 
@@ -593,6 +887,132 @@ public final class ArenaDetector {
      * Refreshes an active {@link ArenaZone}'s chunk radii, shape, and exit buffers if the user
      * saved changes to the configuration, ensuring live re-evaluation without dropped unlock packets.
      */
+    private static ArenaZone buildEndMainIslandZone(
+            ResourceLocation dimId,
+            StructureArenaProfiles.Profile endProf,
+            com.eldodoron.scme.api.ArenaVisuals visuals,
+            Map<String, String> metadata
+    ) {
+        int defaultChunkRadius = getMainEndChunkRadius();
+        int defaultEnterBlocks = getMainEndEnterRadius();
+        int defaultExitBlocks = getMainEndExitRadius();
+        ArenaShape shape = endProf != null && endProf.preferredShape() != null
+                ? endProf.preferredShape()
+                : ArenaShape.CIRCLE;
+        int chunkRadiusX = endProf != null && endProf.customChunkRadiusX() > 0
+                ? Math.clamp(endProf.customChunkRadiusX(), 2, 32)
+                : defaultChunkRadius;
+        int chunkRadiusZ = shape == ArenaShape.RECTANGLE && endProf != null && endProf.customChunkRadiusZ() > 0
+                ? Math.clamp(endProf.customChunkRadiusZ(), 2, 32)
+                : chunkRadiusX;
+        int enterX = endProf != null && endProf.customChunkRadiusX() > 0
+                ? Math.max(16, chunkRadiusX * 16 - 8 + endProf.horizontalEnterPaddingBlocks())
+                : defaultEnterBlocks + (endProf != null ? endProf.horizontalEnterPaddingBlocks() : 0);
+        int enterZ = shape == ArenaShape.RECTANGLE
+                ? (endProf != null && endProf.customChunkRadiusZ() > 0
+                        ? Math.max(16, chunkRadiusZ * 16 - 8 + endProf.horizontalEnterPaddingBlocks())
+                        : enterX)
+                : enterX;
+        int hExit = endProf != null && endProf.horizontalExitBufferBlocks() > 0
+                ? endProf.horizontalExitBufferBlocks()
+                : Math.max(8, defaultExitBlocks - defaultEnterBlocks);
+        int exitX = (endProf != null && (endProf.customChunkRadiusX() > 0 || endProf.horizontalEnterPaddingBlocks() > 0))
+                ? enterX + hExit
+                : Math.max(enterX + 8, defaultExitBlocks);
+        int exitZ = shape == ArenaShape.RECTANGLE ? enterZ + hExit : exitX;
+        int endSky = endProf != null ? endProf.extraSkyHeadroomBlocks() : 20;
+        int endMaxY = 236 + endSky;
+        int endVExit = endProf != null ? endProf.verticalExitBufferBlocks() : 12;
+        String displayName = endProf != null && endProf.friendlyName() != null && !endProf.friendlyName().isBlank()
+                ? endProf.friendlyName()
+                : "Main End Island";
+        return new ArenaZone(
+                "end_main_island",
+                displayName,
+                dimId,
+                0,
+                0,
+                chunkRadiusX,
+                chunkRadiusZ,
+                shape,
+                enterX,
+                enterZ,
+                exitX,
+                exitZ,
+                0,
+                endMaxY,
+                endVExit,
+                false,
+                ResourceLocation.fromNamespaceAndPath("minecraft", "end_main_island"),
+                visuals,
+                metadata
+        );
+    }
+
+    private static ArenaZone buildChaosIslandZone(
+            ResourceLocation dimId,
+            String zoneId,
+            int gridX,
+            int gridZ,
+            StructureArenaProfiles.Profile chaosProf,
+            com.eldodoron.scme.api.ArenaVisuals visuals,
+            Map<String, String> metadata
+    ) {
+        int defaultChunkRadius = getChaosIslandChunkRadius();
+        int defaultEnterBlocks = getChaosIslandEnterRadius();
+        int defaultExitBlocks = getChaosIslandExitRadius();
+        int centerChunkX = SectionPos.blockToSectionCoord(gridX);
+        int centerChunkZ = SectionPos.blockToSectionCoord(gridZ);
+        ArenaShape shape = chaosProf != null && chaosProf.preferredShape() != null
+                ? chaosProf.preferredShape()
+                : ArenaShape.CIRCLE;
+        int chunkRadiusX = chaosProf != null && chaosProf.customChunkRadiusX() > 0
+                ? Math.clamp(chaosProf.customChunkRadiusX(), 2, 32)
+                : defaultChunkRadius;
+        int chunkRadiusZ = shape == ArenaShape.RECTANGLE && chaosProf != null && chaosProf.customChunkRadiusZ() > 0
+                ? Math.clamp(chaosProf.customChunkRadiusZ(), 2, 32)
+                : chunkRadiusX;
+        int enterX = chaosProf != null && chaosProf.customChunkRadiusX() > 0
+                ? Math.max(16, chunkRadiusX * 16 - 8 + chaosProf.horizontalEnterPaddingBlocks())
+                : defaultEnterBlocks + (chaosProf != null ? chaosProf.horizontalEnterPaddingBlocks() : 0);
+        int enterZ = shape == ArenaShape.RECTANGLE
+                ? (chaosProf != null && chaosProf.customChunkRadiusZ() > 0
+                        ? Math.max(16, chunkRadiusZ * 16 - 8 + chaosProf.horizontalEnterPaddingBlocks())
+                        : enterX)
+                : enterX;
+        int hExit = chaosProf != null && chaosProf.horizontalExitBufferBlocks() > 0
+                ? chaosProf.horizontalExitBufferBlocks()
+                : Math.max(8, defaultExitBlocks - defaultEnterBlocks);
+        int exitX = (chaosProf != null && (chaosProf.customChunkRadiusX() > 0 || chaosProf.horizontalEnterPaddingBlocks() > 0))
+                ? enterX + hExit
+                : Math.max(enterX + 8, defaultExitBlocks);
+        int exitZ = shape == ArenaShape.RECTANGLE ? enterZ + hExit : exitX;
+        int chaosSky = chaosProf != null ? chaosProf.extraSkyHeadroomBlocks() : 24;
+        int chaosMaxY = 232 + chaosSky;
+        int chaosVExit = chaosProf != null ? chaosProf.verticalExitBufferBlocks() : 16;
+        return new ArenaZone(
+                zoneId,
+                "Chaos Island (" + gridX + ", " + gridZ + ")",
+                dimId,
+                centerChunkX,
+                centerChunkZ,
+                chunkRadiusX,
+                chunkRadiusZ,
+                shape,
+                enterX,
+                enterZ,
+                exitX,
+                exitZ,
+                0,
+                chaosMaxY,
+                chaosVExit,
+                false,
+                ResourceLocation.fromNamespaceAndPath("draconicevolution", "chaos_island"),
+                visuals,
+                metadata
+        );
+    }
+
     public static ArenaZone refreshZoneIfConfigChanged(ArenaZone currentLock) {
         if (currentLock == null || currentLock.manualLock()) {
             return currentLock;
@@ -600,74 +1020,52 @@ public final class ArenaDetector {
 
         // 1. End Main Island
         if (currentLock.id().equals("end_main_island")) {
-            int chunkRadius = getMainEndChunkRadius();
-            int enterBlocks = getMainEndEnterRadius();
-            int exitBlocks = getMainEndExitRadius();
             StructureArenaProfiles.Profile endProf = StructureArenaProfiles.getProfile("end_main_island");
-            int endSky = endProf != null ? endProf.extraSkyHeadroomBlocks() : 20;
-            int endMaxY = 236 + endSky;
-            int endVExit = endProf != null ? endProf.verticalExitBufferBlocks() : 12;
-            if (currentLock.chunkRadius() != chunkRadius
-                    || currentLock.enterRadiusBlocks() != enterBlocks
-                    || currentLock.exitRadiusBlocks() != exitBlocks
-                    || currentLock.maxBlockY() != endMaxY
-                    || currentLock.verticalExitBufferBlocks() != endVExit) {
-                return new ArenaZone(
-                        "end_main_island",
-                        "Main End Island",
-                        currentLock.dimensionId(),
-                        0,
-                        0,
-                        chunkRadius,
-                        chunkRadius,
-                        ArenaShape.CIRCLE,
-                        enterBlocks,
-                        enterBlocks,
-                        exitBlocks,
-                        exitBlocks,
-                        0,
-                        endMaxY,
-                        endVExit,
-                        false
-                );
-            }
-            return currentLock;
+            ArenaZone rebuilt = buildEndMainIslandZone(
+                    currentLock.dimensionId(),
+                    endProf,
+                    currentLock.visuals(),
+                    currentLock.metadata()
+            );
+            return rebuilt.equals(currentLock) ? currentLock : rebuilt;
         }
 
         // 2. Draconic Chaos Island
         if (currentLock.id().startsWith("chaos_island_")) {
-            int chunkRadius = getChaosIslandChunkRadius();
-            int enterBlocks = getChaosIslandEnterRadius();
-            int exitBlocks = getChaosIslandExitRadius();
             StructureArenaProfiles.Profile chaosProf = StructureArenaProfiles.getProfile("draconicevolution:chaos_island");
-            int chaosSky = chaosProf != null ? chaosProf.extraSkyHeadroomBlocks() : 24;
-            int chaosMaxY = 232 + chaosSky;
-            int chaosVExit = chaosProf != null ? chaosProf.verticalExitBufferBlocks() : 16;
-            if (currentLock.chunkRadius() != chunkRadius
-                    || currentLock.enterRadiusBlocks() != enterBlocks
-                    || currentLock.exitRadiusBlocks() != exitBlocks
-                    || currentLock.maxBlockY() != chaosMaxY
-                    || currentLock.verticalExitBufferBlocks() != chaosVExit) {
-                return new ArenaZone(
-                        currentLock.id(),
-                        currentLock.displayName(),
-                        currentLock.dimensionId(),
-                        currentLock.centerChunkX(),
-                        currentLock.centerChunkZ(),
-                        chunkRadius,
-                        chunkRadius,
-                        ArenaShape.CIRCLE,
-                        enterBlocks,
-                        enterBlocks,
-                        exitBlocks,
-                        exitBlocks,
-                        0,
-                        chaosMaxY,
-                        chaosVExit,
-                        false
-                );
-            }
-            return currentLock;
+            int gridX = SectionPos.sectionToBlockCoord(currentLock.centerChunkX());
+            int gridZ = SectionPos.sectionToBlockCoord(currentLock.centerChunkZ());
+            ArenaZone rebuilt = buildChaosIslandZone(
+                    currentLock.dimensionId(),
+                    currentLock.id(),
+                    gridX,
+                    gridZ,
+                    chaosProf,
+                    currentLock.visuals(),
+                    currentLock.metadata()
+            );
+            rebuilt = new ArenaZone(
+                    currentLock.id(),
+                    currentLock.displayName(),
+                    currentLock.dimensionId(),
+                    currentLock.centerChunkX(),
+                    currentLock.centerChunkZ(),
+                    rebuilt.chunkRadius(),
+                    rebuilt.chunkRadiusZ(),
+                    rebuilt.shape(),
+                    rebuilt.enterRadiusBlocks(),
+                    rebuilt.enterRadiusBlocksZ(),
+                    rebuilt.exitRadiusBlocks(),
+                    rebuilt.exitRadiusBlocksZ(),
+                    rebuilt.minBlockY(),
+                    rebuilt.maxBlockY(),
+                    rebuilt.verticalExitBufferBlocks(),
+                    false,
+                    rebuilt.profileId(),
+                    currentLock.visuals(),
+                    currentLock.metadata()
+            );
+            return rebuilt.equals(currentLock) ? currentLock : rebuilt;
         }
 
         // 3. Custom Registered Arenas
@@ -696,7 +1094,9 @@ public final class ArenaDetector {
                     );
                     if (!rebuilt.id().equals(currentLock.id())
                             || rebuilt.centerChunkX() != currentLock.centerChunkX()
-                            || rebuilt.centerChunkZ() != currentLock.centerChunkZ()) {
+                            || rebuilt.centerChunkZ() != currentLock.centerChunkZ()
+                            || !currentLock.visuals().equals(rebuilt.visuals())
+                            || !currentLock.metadata().equals(rebuilt.metadata())) {
                         rebuilt = new ArenaZone(
                                 currentLock.id(),
                                 rebuilt.displayName(),
@@ -713,7 +1113,10 @@ public final class ArenaDetector {
                                 rebuilt.minBlockY(),
                                 rebuilt.maxBlockY(),
                                 rebuilt.verticalExitBufferBlocks(),
-                                false
+                                false,
+                                rebuilt.profileId(),
+                                currentLock.visuals(),
+                                currentLock.metadata()
                         );
                     }
                     return rebuilt.equals(currentLock) ? currentLock : rebuilt;
@@ -820,7 +1223,10 @@ public final class ArenaDetector {
                             targetMinY,
                             targetMaxY,
                             vExit,
-                            false
+                            false,
+                            currentLock.profileId(),
+                            currentLock.visuals(),
+                            currentLock.metadata()
                     );
                 }
             }
@@ -865,6 +1271,10 @@ public final class ArenaDetector {
         if (lock == null) {
             return "MODE_DENIED";
         }
+        ReleaseReason pendingReason = playerUuid != null ? ArenaLockManager.consumePendingReleaseReason(playerUuid) : null;
+        if (pendingReason != null) {
+            return pendingReason.wireName();
+        }
         if (playerUuid != null && ArenaLockManager.hasPendingManualRelease(playerUuid)) {
             return "MANUAL";
         }
@@ -874,6 +1284,10 @@ public final class ArenaDetector {
         if (!lock.manualLock() && playerUuid != null
                 && PlayerDismissedArenas.isDismissed(playerUuid, lock.dimensionId(), lock.id())) {
             return "DISMISSED";
+        }
+        if (EntityBoundArenaManager.isEntityBoundInstanceId(lock.id())
+                && EntityBoundArenaManager.getByInstanceId(lock.id()) == null) {
+            return ReleaseReason.ARENA_REMOVED.wireName();
         }
         String structId = extractStructureIdFromZone(lock);
         String modNs = extractModNamespaceFromZone(lock, structId);
@@ -1102,10 +1516,29 @@ public final class ArenaDetector {
 
     public static boolean hasActiveBossInBoxWithGrace(ServerPlayer player, ServerLevel level, String zoneKey, AABB searchBox) {
         String structId = extractStructureIdFromZoneKey(zoneKey);
+        ResourceLocation profileRl = structId != null ? ResourceLocation.tryParse(structId.toLowerCase(java.util.Locale.ROOT)) : null;
+        ArenaZone activeForPlayer = player != null ? ArenaLockManager.getActiveLock(player.getUUID()) : null;
+        ArenaContext bossCtx = new ArenaContext(
+                level,
+                level.dimension().location(),
+                zoneKey,
+                profileRl,
+                activeForPlayer,
+                player
+        );
         List<LivingEntity> nearbyBosses = level.getEntitiesOfClass(
                 LivingEntity.class,
                 searchBox,
-                boss -> isBossEntity(boss) && ArenaActivationMode.isBossMatchingStructure(boss, structId)
+                boss -> {
+                    BossState customState = evaluateBossState(boss, bossCtx);
+                    if (customState == BossState.ACTIVE) {
+                        return true;
+                    }
+                    if (customState == BossState.DORMANT || customState == BossState.DEFEATED) {
+                        return false;
+                    }
+                    return isBossEntity(boss) && ArenaActivationMode.isBossMatchingStructure(boss, structId);
+                }
         );
         long now = System.currentTimeMillis();
         if (!nearbyBosses.isEmpty()) {
@@ -1434,7 +1867,8 @@ public final class ArenaDetector {
                     }
                 }
 
-                if (!isStructureEligibleForLock(structId, box, hasBoss)) {
+                boolean taggedBossStructure = com.eldodoron.scme.datapack.ScmeTags.isBossStructureTagged(structureRegistry, structure);
+                if (!taggedBossStructure && !isStructureEligibleForLock(structId, box, hasBoss)) {
                     continue;
                 }
 
@@ -1459,13 +1893,31 @@ public final class ArenaDetector {
         if (entity instanceof EnderDragon || entity instanceof WitherBoss) {
             return true;
         }
-        if (entity.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES)) {
+        if (entity.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES)
+                || com.eldodoron.scme.datapack.ScmeTags.isBossEntityTagged(entity.getType())) {
             return true;
         }
         if (ArenaActivationMode.isBossEntity(entityIdStr, className)) {
             return true;
         }
         return !entity.canChangeDimensions(entity.level(), entity.level()) && entity.getMaxHealth() >= 100.0F;
+    }
+
+    public static boolean isEntityDyingPhase(LivingEntity entity) {
+        if (entity == null) {
+            return false;
+        }
+        Optional<Method> isDyingMethod = IS_DYING_METHOD_CACHE.get(entity.getClass());
+        if (isDyingMethod.isPresent()) {
+            try {
+                Object res = isDyingMethod.get().invoke(entity);
+                if (res instanceof Boolean dying && dying) {
+                    return true;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return false;
     }
 
     public static boolean isBossEntity(LivingEntity entity) {
@@ -1475,17 +1927,7 @@ public final class ArenaDetector {
         if (!isBossEntityType(entity)) {
             return false;
         }
-        Optional<Method> isDyingMethod = IS_DYING_METHOD_CACHE.get(entity.getClass());
-        if (isDyingMethod.isPresent()) {
-            try {
-                Object res = isDyingMethod.get().invoke(entity);
-                if (res instanceof Boolean dying && dying) {
-                    return false;
-                }
-            } catch (Exception ignored) {
-            }
-        }
-        return true;
+        return !isEntityDyingPhase(entity);
     }
 
     public static boolean isBossDeathWithinLockBounds(ArenaZone lock, double ex, double ey, double ez) {
@@ -1502,7 +1944,13 @@ public final class ArenaDetector {
     }
 
     public static void onEntityDeath(LivingEntity entity) {
-        if (entity == null || !isBossEntityType(entity)) {
+        if (entity == null) {
+            return;
+        }
+        // Always check entity-bound arenas first (even if the bound entity is not a heuristic boss type)
+        EntityBoundArenaManager.onEntityDeath(entity);
+
+        if (!isBossEntityType(entity)) {
             return;
         }
         if (!(entity.level() instanceof ServerLevel serverLevel)) {

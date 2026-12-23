@@ -1,10 +1,10 @@
-package com.eldodoron.Scme.client;
+package com.eldodoron.scme.client;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.config.ScmeConfig;
-import com.eldodoron.Scme.core.ArenaLockManager;
-import com.eldodoron.Scme.core.ArenaZone;
-import com.eldodoron.Scme.network.C2SToggleQuickLockPayload;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.config.ScmeConfig;
+import com.eldodoron.scme.core.ArenaLockManager;
+import com.eldodoron.scme.core.ArenaZone;
+import com.eldodoron.scme.network.C2SToggleQuickLockPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
@@ -32,7 +32,7 @@ import java.util.List;
 
 /**
  * Handles Client Keybindings, F3 Debug Screen telemetry, Debug Snapshot hotkeys,
- * and the non-intrusive bottom-left SCME HUD Overlay.
+ * and the bottom-left SCME HUD Overlay.
  */
 public final class ClientEvents {
 
@@ -87,22 +87,22 @@ public final class ClientEvents {
         registerConfigScreen(modContainer);
         modEventBus.addListener(ClientEvents::registerKeyMappings);
         modEventBus.addListener(ClientEvents::registerGuiLayers);
-        modEventBus.addListener(com.eldodoron.Scme.client.border.ArenaBorderRenderTypes::onRegisterShaders);
-        modEventBus.addListener(com.eldodoron.Scme.client.fog.ArenaFogRenderer::onRegisterShaders);
+        modEventBus.addListener(com.eldodoron.scme.client.border.ArenaBorderRenderTypes::onRegisterShaders);
+        modEventBus.addListener(com.eldodoron.scme.client.fog.ArenaFogRenderer::onRegisterShaders);
         NeoForge.EVENT_BUS.addListener(ClientEvents::onClientTick);
         NeoForge.EVENT_BUS.addListener(ClientEvents::onDebugText);
         NeoForge.EVENT_BUS.addListener(ClientEvents::onClientLogout);
-        NeoForge.EVENT_BUS.addListener(com.eldodoron.Scme.client.fog.ArenaFogRenderer::onRenderLevelStage);
+        NeoForge.EVENT_BUS.addListener(com.eldodoron.scme.client.fog.ArenaFogRenderer::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(ArenaOutlineRenderer::onRenderLevelStage);
-        NeoForge.EVENT_BUS.addListener(com.eldodoron.Scme.client.border.ArenaBorderRenderer::onRenderLevelStage);
-        com.eldodoron.Scme.client.compat.DistantHorizonsCompat.init();
-        com.eldodoron.Scme.client.compat.AtmosphericsCompat.init();
+        NeoForge.EVENT_BUS.addListener(com.eldodoron.scme.client.border.ArenaBorderRenderer::onRenderLevelStage);
+        com.eldodoron.scme.client.compat.DistantHorizonsCompat.init();
+        com.eldodoron.scme.client.compat.AtmosphericsCompat.init();
     }
 
     public static void registerConfigScreen(ModContainer modContainer) {
         modContainer.registerExtensionPoint(
                 net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
-                (container, parent) -> com.eldodoron.Scme.client.gui.ScmeConfigScreen.create(parent)
+                (container, parent) -> com.eldodoron.scme.client.gui.ScmeConfigScreen.create(parent)
         );
     }
 
@@ -134,10 +134,12 @@ public final class ClientEvents {
     public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientArenaState.clear();
         ClientArenaState.clearDismissedArenas();
-        com.eldodoron.Scme.client.compat.DistantHorizonsCompat.clearState();
-        com.eldodoron.Scme.client.compat.AtmosphericsCompat.clearState();
-        com.eldodoron.Scme.client.fog.ArenaFogRenderer.clearState();
-        com.eldodoron.Scme.client.gui.ClothConfigIntegration.clearCachedStructureSuggestions();
+        com.eldodoron.scme.client.compat.DistantHorizonsCompat.clearState();
+        com.eldodoron.scme.client.compat.AtmosphericsCompat.clearState();
+        com.eldodoron.scme.client.fog.ArenaFogRenderer.clearState();
+        com.eldodoron.scme.core.StructureArenaProfiles.clearReloadProfiles();
+        com.eldodoron.scme.core.ArenaActivationMode.clearReloadModes();
+        com.eldodoron.scme.client.gui.ClothConfigIntegration.clearCachedStructureSuggestions();
         cachedHudZone = null;
         cachedHudText = null;
         ArenaDebugRecorder.recordReleaseReason("LOGOUT");
@@ -148,15 +150,15 @@ public final class ClientEvents {
     public static void onClientTick(ClientTickEvent.Post event) {
         ArenaDebugRecorder.onClientTick();
         ClientArenaState.onClientTick();
-        com.eldodoron.Scme.client.compat.DistantHorizonsCompat.onClientTick();
-        com.eldodoron.Scme.client.compat.AtmosphericsCompat.onClientTick();
-        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.onClientTick();
+        com.eldodoron.scme.client.compat.DistantHorizonsCompat.onClientTick();
+        com.eldodoron.scme.client.compat.AtmosphericsCompat.onClientTick();
+        com.eldodoron.scme.client.shader.ScmeShaderIntegration.onClientTick();
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             return;
         }
-        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.syncFromClientState(mc.player.getY());
+        com.eldodoron.scme.client.shader.ScmeShaderIntegration.syncFromClientState(mc.player.getY());
 
         // Automatic Client-Side Desync Reconciliation Guard
         if (ClientArenaState.isActive()) {
@@ -251,7 +253,7 @@ public final class ClientEvents {
         }
 
         while (OPEN_CONFIG_KEY.consumeClick()) {
-            mc.setScreen(com.eldodoron.Scme.client.gui.ScmeConfigScreen.create(mc.screen));
+            mc.setScreen(com.eldodoron.scme.client.gui.ScmeConfigScreen.create(mc.screen));
         }
     }
 
@@ -262,7 +264,7 @@ public final class ClientEvents {
         if (zone == cachedHudZone && cachedHudText != null) {
             return cachedHudText;
         }
-        String rText = zone.shape() == com.eldodoron.Scme.core.ArenaShape.RECTANGLE
+        String rText = zone.shape() == com.eldodoron.scme.core.ArenaShape.RECTANGLE
                 ? zone.chunkRadius() + "x" + zone.chunkRadiusZ()
                 : String.valueOf(zone.chunkRadius());
         String yText = zone.hasBoundedVerticalRange()

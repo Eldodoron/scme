@@ -1,9 +1,9 @@
-package com.eldodoron.Scme.client.compat;
+package com.eldodoron.scme.client.compat;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.config.ScmeConfig;
-import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.config.ScmeConfig;
+import com.eldodoron.scme.core.ArenaZone;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;

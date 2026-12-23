@@ -1,8 +1,8 @@
-package com.eldodoron.Scme.test;
+package com.eldodoron.scme.test;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.core.ArenaDetector;
-import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.core.ArenaDetector;
+import com.eldodoron.scme.core.ArenaZone;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -54,11 +54,11 @@ public class ArenaLockGameTests {
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void verifyCustomStructureProfileAndYBounds(GameTestHelper helper) {
         String customLine = "custom_mod:sky_sanctum|Sky Sanctum|RECTANGLE|2|10|0|8|16|7|4";
-        com.eldodoron.Scme.core.StructureArenaProfiles.Profile profile =
-                com.eldodoron.Scme.core.StructureArenaProfiles.parseProfile(customLine);
+        com.eldodoron.scme.core.StructureArenaProfiles.Profile profile =
+                com.eldodoron.scme.core.StructureArenaProfiles.parseProfile(customLine);
         helper.assertTrue(profile != null, "Profile should parse successfully");
         helper.assertTrue("Sky Sanctum".equals(profile.friendlyName()), "Friendly name parsed");
-        helper.assertTrue(profile.preferredShape() == com.eldodoron.Scme.core.ArenaShape.RECTANGLE, "Shape parsed as RECTANGLE");
+        helper.assertTrue(profile.preferredShape() == com.eldodoron.scme.core.ArenaShape.RECTANGLE, "Shape parsed as RECTANGLE");
         helper.assertTrue(profile.customChunkRadiusX() == 7 && profile.customChunkRadiusZ() == 4, "Custom radii parsed");
 
         // Test vertical Y bounds on an arena zone
@@ -67,7 +67,7 @@ public class ArenaLockGameTests {
                 "Sky Zone",
                 ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
                 0, 0, 7, 4,
-                com.eldodoron.Scme.core.ArenaShape.RECTANGLE,
+                com.eldodoron.scme.core.ArenaShape.RECTANGLE,
                 100, 60, 110, 70,
                 50, 150, 8, false
         );

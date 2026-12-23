@@ -1,10 +1,10 @@
-package com.eldodoron.Scme.client.compat;
+package com.eldodoron.scme.client.compat;
 
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.client.border.ArenaBorderRenderer;
-import com.eldodoron.Scme.config.ScmeConfig;
-import com.eldodoron.Scme.core.ArenaShape;
-import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.client.border.ArenaBorderRenderer;
+import com.eldodoron.scme.config.ScmeConfig;
+import com.eldodoron.scme.core.ArenaShape;
+import com.eldodoron.scme.core.ArenaZone;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;

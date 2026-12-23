@@ -1,7 +1,7 @@
-package com.eldodoron.Scme.client.border;
+package com.eldodoron.scme.client.border;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.client.shader.ScmeShaderIntegration;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.client.shader.ScmeShaderIntegration;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.GameRenderer;
@@ -70,7 +70,7 @@ public abstract class ArenaBorderRenderTypes extends RenderType {
     /**
      * Returns the custom {@code scme:energy_barrier} core shader when available and no external
      * Iris/Oculus shaderpack is overriding pipeline programs; otherwise falls back to vanilla's
-     * {@code position_color_tex_lightmap} shader for seamless shaderpack compatibility.
+     * {@code position_color_tex_lightmap} shader for shaderpack compatibility.
      */
     public static ShaderInstance getEnergyBarrierShader() {
         ShaderInstance custom = energyBarrierShader;

@@ -1,7 +1,7 @@
-package com.eldodoron.Scme.client.compat;
+package com.eldodoron.scme.client.compat;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.config.ScmeConfig;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.config.ScmeConfig;
 import net.neoforged.fml.ModList;
 
 import java.lang.reflect.Field;

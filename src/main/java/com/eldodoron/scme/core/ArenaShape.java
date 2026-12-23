@@ -1,4 +1,4 @@
-package com.eldodoron.Scme.core;
+package com.eldodoron.scme.core;
 
 import java.util.Locale;
 
@@ -50,7 +50,8 @@ public enum ArenaShape {
         if (raw == null || raw.isBlank()) {
             return fallback;
         }
-        return switch (raw.trim().toLowerCase(Locale.ROOT)) {
+        String clean = raw.trim().toLowerCase(Locale.ROOT).replace('-', '_').replaceAll("\\s+", "_");
+        return switch (clean) {
             case "circle", "round", "cylinder" -> CIRCLE;
             case "square", "box", "cube" -> SQUARE;
             case "diamond", "rhombus", "manhattan" -> DIAMOND;

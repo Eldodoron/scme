@@ -1,4 +1,4 @@
-package com.eldodoron.Scme.core;
+package com.eldodoron.scme.core;
 
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
@@ -359,7 +359,7 @@ class ArenaZoneTest {
         );
 
         // Save structure via persistence manager
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveStructureProfile(p);
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveStructureProfile(p);
 
         // Verify it was registered in memory
         StructureArenaProfiles.Profile registered = StructureArenaProfiles.getProfile("testmod:test_arena");
@@ -368,12 +368,12 @@ class ArenaZoneTest {
         assertEquals(5, registered.customChunkRadiusZ());
 
         // Verify JSON persistence layer file was created and contains the structure
-        var savedStructures = com.eldodoron.Scme.config.ConfigPersistenceManager.loadSavedStructuresFromJson();
+        var savedStructures = com.eldodoron.scme.config.ConfigPersistenceManager.loadSavedStructuresFromJson();
         assertTrue(savedStructures.containsKey("testmod:test_arena"), "Saved structures JSON must contain testmod:test_arena");
         assertEquals("Test Arena", savedStructures.get("testmod:test_arena").name());
 
         // Clean up
-        com.eldodoron.Scme.config.ConfigPersistenceManager.removeStructureProfile("testmod:test_arena");
+        com.eldodoron.scme.config.ConfigPersistenceManager.removeStructureProfile("testmod:test_arena");
         assertNull(StructureArenaProfiles.getProfile("testmod:test_arena"));
     }
 
@@ -404,11 +404,11 @@ class ArenaZoneTest {
         assertEquals(ArenaShape.RECTANGLE, trialChambers.preferredShape());
 
         // 2. Entity mode persistence via ConfigPersistenceManager
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveTargetModeRule(
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveTargetModeRule(
                 "entity:minecraft:elder_guardian", ArenaActivationMode.Mode.DISABLED);
         assertFalse(ArenaActivationMode.isEntityEnabled("minecraft:elder_guardian", "ElderGuardian"));
 
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveTargetModeRule(
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveTargetModeRule(
                 "entity:minecraft:elder_guardian", ArenaActivationMode.Mode.ALWAYS_ON_ENTER);
         assertTrue(ArenaActivationMode.isEntityEnabled("minecraft:elder_guardian", "ElderGuardian"));
 
@@ -416,28 +416,28 @@ class ArenaZoneTest {
         StructureArenaProfiles.Profile customMonument = new StructureArenaProfiles.Profile(
                 "minecraft:monument", "Ocean Monument (Custom)", ArenaShape.CIRCLE, 2, 48, 0, 12, 8, 8, 8
         );
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveStructureProfile(customMonument);
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveStructureProfile(customMonument);
         assertEquals(ArenaShape.CIRCLE, StructureArenaProfiles.getProfile("minecraft:monument").preferredShape());
         assertEquals(48, StructureArenaProfiles.getProfile("minecraft:monument").horizontalExitBufferBlocks());
 
-        com.eldodoron.Scme.config.ConfigPersistenceManager.removeStructureProfile("minecraft:monument");
+        com.eldodoron.scme.config.ConfigPersistenceManager.removeStructureProfile("minecraft:monument");
         StructureArenaProfiles.Profile restoredMonument = StructureArenaProfiles.getProfile("minecraft:monument");
         assertNotNull(restoredMonument, "Unregistering a built-in structure override must restore its built-in default");
         assertEquals(ArenaShape.SQUARE, restoredMonument.preferredShape());
         assertEquals(16, restoredMonument.horizontalExitBufferBlocks());
 
         // 4. Tab 4 String List Editor: adding & removing entries via saveCustomStructureStrings
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveCustomStructureStrings(
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveCustomStructureStrings(
                 java.util.List.of("custommod:temp_boss_temple;circle;7")
         );
         assertNotNull(StructureArenaProfiles.getProfile("custommod:temp_boss_temple"));
-        assertTrue(com.eldodoron.Scme.config.ConfigPersistenceManager.loadSavedStructuresFromJson()
+        assertTrue(com.eldodoron.scme.config.ConfigPersistenceManager.loadSavedStructuresFromJson()
                 .containsKey("custommod:temp_boss_temple"));
 
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveCustomStructureStrings(java.util.List.of());
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveCustomStructureStrings(java.util.List.of());
         assertNull(StructureArenaProfiles.getProfile("custommod:temp_boss_temple"),
                 "Removing an entry from the GUI Custom Structures list must unregister it in-memory");
-        assertFalse(com.eldodoron.Scme.config.ConfigPersistenceManager.loadSavedStructuresFromJson()
+        assertFalse(com.eldodoron.scme.config.ConfigPersistenceManager.loadSavedStructuresFromJson()
                 .containsKey("custommod:temp_boss_temple"),
                 "Removing an entry from the GUI Custom Structures list must remove it from user_structures.json");
     }
@@ -455,11 +455,11 @@ class ArenaZoneTest {
         StructureArenaProfiles.Profile customBurningArena = new StructureArenaProfiles.Profile(
                 "cataclysm:burning_arena", "Burning Arena (Tuned)", ArenaShape.CIRCLE, 2, 32, 0, 10, 16, 8, 8
         );
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveStructureProfile(customBurningArena);
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveStructureProfile(customBurningArena);
         assertEquals(8, StructureArenaProfiles.getProfile("cataclysm:burning_arena").customChunkRadiusX());
 
         // Now save a custom structure list (Tab 4 Quick-Add or raw list edit)
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveCustomStructureStrings(
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveCustomStructureStrings(
                 java.util.List.of("my_dungeon_mod:crypt;square;5")
         );
 
@@ -472,13 +472,13 @@ class ArenaZoneTest {
         assertEquals("Burning Arena (Tuned)", preserved.friendlyName());
 
         // Emptying custom structures must remove custom ones but keep built-in override
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveCustomStructureStrings(java.util.List.of());
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveCustomStructureStrings(java.util.List.of());
         assertNull(StructureArenaProfiles.getProfile("my_dungeon_mod:crypt"));
         assertNotNull(StructureArenaProfiles.getProfile("cataclysm:burning_arena"),
                 "Emptying custom structures list must not delete customized built-in profiles");
 
         // Clean up built-in override
-        com.eldodoron.Scme.config.ConfigPersistenceManager.removeStructureProfile("cataclysm:burning_arena");
+        com.eldodoron.scme.config.ConfigPersistenceManager.removeStructureProfile("cataclysm:burning_arena");
 
         // 3. Test that reconcileAllOnLoad does not crash when user_arenas.json contains an invalid dimension ID
         ArenaZone corruptArena = new ArenaZone(
@@ -488,10 +488,10 @@ class ArenaZoneTest {
                 0, 0, 5, 5, ArenaShape.CIRCLE,
                 80, 80, 96, 96, -64, 320, 10, false
         );
-        com.eldodoron.Scme.config.ConfigPersistenceManager.saveCustomArena(corruptArena);
+        com.eldodoron.scme.config.ConfigPersistenceManager.saveCustomArena(corruptArena);
 
         // Manually write a corrupt entry with invalid dimension format (uppercase and spaces)
-        java.nio.file.Path arenaFile = com.eldodoron.Scme.config.ConfigPersistenceManager.getStorageDirectory().resolve("user_arenas.json");
+        java.nio.file.Path arenaFile = com.eldodoron.scme.config.ConfigPersistenceManager.getStorageDirectory().resolve("user_arenas.json");
         try {
             String corruptJson = """
             {
@@ -511,24 +511,24 @@ class ArenaZoneTest {
             """;
             java.nio.file.Files.writeString(arenaFile, corruptJson);
             // reconcileAllOnLoad must not throw ResourceLocationException
-            assertDoesNotThrow(() -> com.eldodoron.Scme.config.ConfigPersistenceManager.reconcileAllOnLoad());
+            assertDoesNotThrow(() -> com.eldodoron.scme.config.ConfigPersistenceManager.reconcileAllOnLoad());
         } catch (java.io.IOException e) {
             fail("Failed to write test fixture: " + e.getMessage());
         } finally {
-            com.eldodoron.Scme.config.ConfigPersistenceManager.removeCustomArena("corrupt_dim_arena");
+            com.eldodoron.scme.config.ConfigPersistenceManager.removeCustomArena("corrupt_dim_arena");
         }
     }
 
     @Test
     void testBufferRoundingDirtyCheckAndNullJsonSafety() {
         // 1. MutableStructureTuning must have zero false-positive dirty checks for built-in sub-chunk buffers (e.g. 10 blocks -> 1 chunk)
-        com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning burningTuning =
-                new com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning(
+        com.eldodoron.scme.client.gui.ClothConfigIntegration.MutableStructureTuning burningTuning =
+                new com.eldodoron.scme.client.gui.ClothConfigIntegration.MutableStructureTuning(
                         "cataclysm:burning_arena", "Burning Arena", ArenaShape.CIRCLE);
         assertFalse(burningTuning.hasProfileChanges(),
                 "Untouched built-in structure with sub-chunk buffer (10 blocks) must not trigger false-positive dirty check");
         burningTuning.applyIfModified();
-        assertFalse(com.eldodoron.Scme.config.ConfigPersistenceManager.loadSavedStructuresFromJson()
+        assertFalse(com.eldodoron.scme.config.ConfigPersistenceManager.loadSavedStructuresFromJson()
                         .containsKey("cataclysm:burning_arena"),
                 "Applying untouched tuning must not write a redundant override to user_structures.json");
 
@@ -544,15 +544,15 @@ class ArenaZoneTest {
             assertEquals(0x123456, tuned.borderColor());
 
             // Changing leaveDistanceChunks to 3 writes 48 blocks, and resetting back to 1 removes the override
-            com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning resetTuning =
-                    new com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning(
+            com.eldodoron.scme.client.gui.ClothConfigIntegration.MutableStructureTuning resetTuning =
+                    new com.eldodoron.scme.client.gui.ClothConfigIntegration.MutableStructureTuning(
                             "cataclysm:burning_arena", "Burning Arena", ArenaShape.CIRCLE);
             resetTuning.leaveDistanceChunks = 3;
             resetTuning.applyIfModified();
             assertEquals(48, StructureArenaProfiles.getProfile("cataclysm:burning_arena").horizontalExitBufferBlocks());
 
-            com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning revertTuning =
-                    new com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning(
+            com.eldodoron.scme.client.gui.ClothConfigIntegration.MutableStructureTuning revertTuning =
+                    new com.eldodoron.scme.client.gui.ClothConfigIntegration.MutableStructureTuning(
                             "cataclysm:burning_arena", "Burning Arena", ArenaShape.CIRCLE);
             revertTuning.leaveDistanceChunks = revertTuning.defaultLeaveChunks;
             revertTuning.borderColor = revertTuning.defaultBorderColor;
@@ -560,7 +560,7 @@ class ArenaZoneTest {
             assertEquals(10, StructureArenaProfiles.getProfile("cataclysm:burning_arena").horizontalExitBufferBlocks(),
                     "Reverting sliders to built-in defaults must remove override and restore exact 10-block buffer");
         } finally {
-            com.eldodoron.Scme.config.ConfigPersistenceManager.removeStructureProfile("cataclysm:burning_arena");
+            com.eldodoron.scme.config.ConfigPersistenceManager.removeStructureProfile("cataclysm:burning_arena");
         }
 
         // 3. Asymmetric non-rectangular custom profile and zero borderAlpha must not falsely trigger dirty check
@@ -569,18 +569,18 @@ class ArenaZoneTest {
                     "testmod:legacy_circle", "Legacy Circle", ArenaShape.CIRCLE,
                     2, 24, 0, 16, 20, 5, 0, ArenaBorderStyle.DEFAULT, 0, 0.0f
             );
-            com.eldodoron.Scme.config.ConfigPersistenceManager.saveStructureProfile(legacyCustom);
-            com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning legacyTuning =
-                    new com.eldodoron.Scme.client.gui.ClothConfigIntegration.MutableStructureTuning(
+            com.eldodoron.scme.config.ConfigPersistenceManager.saveStructureProfile(legacyCustom);
+            com.eldodoron.scme.client.gui.ClothConfigIntegration.MutableStructureTuning legacyTuning =
+                    new com.eldodoron.scme.client.gui.ClothConfigIntegration.MutableStructureTuning(
                             "testmod:legacy_circle", "Legacy Circle", ArenaShape.CIRCLE);
             assertFalse(legacyTuning.hasProfileChanges(),
                     "Non-rectangular custom profile with radiusZ=0 and alpha=0.0f must not trigger false-positive dirty check");
         } finally {
-            com.eldodoron.Scme.config.ConfigPersistenceManager.removeStructureProfile("testmod:legacy_circle");
+            com.eldodoron.scme.config.ConfigPersistenceManager.removeStructureProfile("testmod:legacy_circle");
         }
 
         // 4. reconcileAllOnLoad must survive missing/null dimension and name fields in user_arenas.json
-        java.nio.file.Path arenaFile = com.eldodoron.Scme.config.ConfigPersistenceManager.getStorageDirectory().resolve("user_arenas.json");
+        java.nio.file.Path arenaFile = com.eldodoron.scme.config.ConfigPersistenceManager.getStorageDirectory().resolve("user_arenas.json");
         java.nio.file.Path backupFile = null;
         String originalContent = null;
         try {
@@ -604,11 +604,11 @@ class ArenaZoneTest {
             """;
             java.nio.file.Files.createDirectories(arenaFile.getParent());
             java.nio.file.Files.writeString(arenaFile, nullFieldsJson);
-            assertDoesNotThrow(() -> com.eldodoron.Scme.config.ConfigPersistenceManager.reconcileAllOnLoad());
+            assertDoesNotThrow(() -> com.eldodoron.scme.config.ConfigPersistenceManager.reconcileAllOnLoad());
         } catch (java.io.IOException e) {
             fail("Failed to write null-field test fixture: " + e.getMessage());
         } finally {
-            com.eldodoron.Scme.config.ConfigPersistenceManager.removeCustomArena("null_dim_arena");
+            com.eldodoron.scme.config.ConfigPersistenceManager.removeCustomArena("null_dim_arena");
             try {
                 if (backupFile != null && originalContent != null) {
                     java.nio.file.Files.writeString(backupFile, originalContent);
@@ -670,7 +670,7 @@ class ArenaZoneTest {
 
     @Test
     void testStructureSuggestionsIncludeCataclysmAndIDAS() {
-        java.util.List<String> suggestions = com.eldodoron.Scme.client.gui.ClothConfigIntegration.getAvailableStructureSuggestions();
+        java.util.List<String> suggestions = com.eldodoron.scme.client.gui.ClothConfigIntegration.getAvailableStructureSuggestions();
         assertFalse(suggestions.isEmpty(), "Suggestions list must not be empty");
         assertTrue(suggestions.contains("cataclysm:kobolediator_shrine"), "Must contain Kobolediator Shrine");
         assertTrue(suggestions.contains("cataclysm:burning_arena"), "Must contain Burning Arena");
@@ -813,8 +813,8 @@ class ArenaZoneTest {
         ArenaDetector.recordBossPresence(zoneKey, bossEntityInfo);
         assertEquals(bossEntityInfo, ArenaDetector.getLastBossMatchedEntity());
 
-        com.eldodoron.Scme.client.ArenaDebugRecorder.recordBossMatchedEntity(bossEntityInfo);
-        assertEquals(bossEntityInfo, com.eldodoron.Scme.client.ArenaDebugRecorder.getLastBossMatchedEntity());
+        com.eldodoron.scme.client.ArenaDebugRecorder.recordBossMatchedEntity(bossEntityInfo);
+        assertEquals(bossEntityInfo, com.eldodoron.scme.client.ArenaDebugRecorder.getLastBossMatchedEntity());
     }
 
     @Test
@@ -826,25 +826,25 @@ class ArenaZoneTest {
         assertTrue(ArenaLockManager.hasPendingManualRelease(testId));
         assertFalse(ArenaLockManager.hasPendingManualRelease(testId), "Second check should be false (consumed)");
 
-        com.eldodoron.Scme.client.ArenaDebugRecorder.recordReleaseReason("EXITED_BOUNDS");
-        assertEquals("EXITED_BOUNDS", com.eldodoron.Scme.client.ArenaDebugRecorder.getLastReleaseReason());
+        com.eldodoron.scme.client.ArenaDebugRecorder.recordReleaseReason("EXITED_BOUNDS");
+        assertEquals("EXITED_BOUNDS", com.eldodoron.scme.client.ArenaDebugRecorder.getLastReleaseReason());
 
-        com.eldodoron.Scme.client.ArenaDebugRecorder.recordReleaseReason("MODE_DENIED");
-        assertEquals("MODE_DENIED", com.eldodoron.Scme.client.ArenaDebugRecorder.getLastReleaseReason());
+        com.eldodoron.scme.client.ArenaDebugRecorder.recordReleaseReason("MODE_DENIED");
+        assertEquals("MODE_DENIED", com.eldodoron.scme.client.ArenaDebugRecorder.getLastReleaseReason());
     }
 
     @Test
     void testClientArenaStateOutlineToggle() {
-        com.eldodoron.Scme.client.ClientArenaState.setOutlineVisible(false);
-        assertFalse(com.eldodoron.Scme.client.ClientArenaState.isOutlineVisible());
+        com.eldodoron.scme.client.ClientArenaState.setOutlineVisible(false);
+        assertFalse(com.eldodoron.scme.client.ClientArenaState.isOutlineVisible());
 
-        boolean toggled = com.eldodoron.Scme.client.ClientArenaState.toggleOutlineVisible();
+        boolean toggled = com.eldodoron.scme.client.ClientArenaState.toggleOutlineVisible();
         assertTrue(toggled);
-        assertTrue(com.eldodoron.Scme.client.ClientArenaState.isOutlineVisible());
+        assertTrue(com.eldodoron.scme.client.ClientArenaState.isOutlineVisible());
 
-        toggled = com.eldodoron.Scme.client.ClientArenaState.toggleOutlineVisible();
+        toggled = com.eldodoron.scme.client.ClientArenaState.toggleOutlineVisible();
         assertFalse(toggled);
-        assertFalse(com.eldodoron.Scme.client.ClientArenaState.isOutlineVisible());
+        assertFalse(com.eldodoron.scme.client.ClientArenaState.isOutlineVisible());
     }
 
     @Test
@@ -855,14 +855,14 @@ class ArenaZoneTest {
                 10, 20, 6, 96, 112, false
         );
 
-        var lockedPayload = com.eldodoron.Scme.network.S2CArenaLockSyncPayload.fromZone(zone, "iceandfire:fire_dragon");
+        var lockedPayload = com.eldodoron.scme.network.S2CArenaLockSyncPayload.fromZone(zone, "iceandfire:fire_dragon");
         assertTrue(lockedPayload.locked());
         assertEquals("iceandfire:fire_dragon", lockedPayload.bossMatchedEntity());
         assertEquals("NONE", lockedPayload.releaseReason());
         assertEquals(10, lockedPayload.centerChunkX());
         assertEquals(20, lockedPayload.centerChunkZ());
 
-        var unlockedPayload = com.eldodoron.Scme.network.S2CArenaLockSyncPayload.unlocked("EXITED_BOUNDS", "iceandfire:fire_dragon");
+        var unlockedPayload = com.eldodoron.scme.network.S2CArenaLockSyncPayload.unlocked("EXITED_BOUNDS", "iceandfire:fire_dragon");
         assertFalse(unlockedPayload.locked());
         assertEquals("EXITED_BOUNDS", unlockedPayload.releaseReason());
         assertEquals("iceandfire:fire_dragon", unlockedPayload.bossMatchedEntity());
@@ -913,11 +913,11 @@ class ArenaZoneTest {
                 false
         );
 
-        var lockedPayload = com.eldodoron.Scme.network.S2CArenaLockSyncPayload.fromZone(zone, "iceandfire:fire_dragon");
+        var lockedPayload = com.eldodoron.scme.network.S2CArenaLockSyncPayload.fromZone(zone, "iceandfire:fire_dragon");
         io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
 
-        com.eldodoron.Scme.network.S2CArenaLockSyncPayload.STREAM_CODEC.encode(buf, lockedPayload);
-        var decodedLocked = com.eldodoron.Scme.network.S2CArenaLockSyncPayload.STREAM_CODEC.decode(buf);
+        com.eldodoron.scme.network.S2CArenaLockSyncPayload.STREAM_CODEC.encode(buf, lockedPayload);
+        var decodedLocked = com.eldodoron.scme.network.S2CArenaLockSyncPayload.STREAM_CODEC.decode(buf);
 
         assertTrue(decodedLocked.locked());
         assertEquals(lockedPayload.id(), decodedLocked.id());
@@ -932,11 +932,11 @@ class ArenaZoneTest {
         assertEquals("NONE", decodedLocked.releaseReason());
 
         // Unlocked payload round trip:
-        var unlockedPayload = com.eldodoron.Scme.network.S2CArenaLockSyncPayload.unlocked("EXITED_BOUNDS", "iceandfire:fire_dragon");
+        var unlockedPayload = com.eldodoron.scme.network.S2CArenaLockSyncPayload.unlocked("EXITED_BOUNDS", "iceandfire:fire_dragon");
         io.netty.buffer.ByteBuf unlockedBuf = io.netty.buffer.Unpooled.buffer();
 
-        com.eldodoron.Scme.network.S2CArenaLockSyncPayload.STREAM_CODEC.encode(unlockedBuf, unlockedPayload);
-        var decodedUnlocked = com.eldodoron.Scme.network.S2CArenaLockSyncPayload.STREAM_CODEC.decode(unlockedBuf);
+        com.eldodoron.scme.network.S2CArenaLockSyncPayload.STREAM_CODEC.encode(unlockedBuf, unlockedPayload);
+        var decodedUnlocked = com.eldodoron.scme.network.S2CArenaLockSyncPayload.STREAM_CODEC.decode(unlockedBuf);
 
         assertFalse(decodedUnlocked.locked());
         assertEquals("EXITED_BOUNDS", decodedUnlocked.releaseReason());
@@ -957,7 +957,7 @@ class ArenaZoneTest {
     @Test
     void testCommandsDisabledByDefault() {
         // Commands must be disabled by default so the mod does not intrude into the command line or autocomplete
-        assertFalse(com.eldodoron.Scme.command.ArenaLockCommand.isCommandsEnabled(null),
+        assertFalse(com.eldodoron.scme.command.ArenaLockCommand.isCommandsEnabled(null),
                 "Commands should be disabled by default until enabled in mod config");
     }
 
@@ -965,7 +965,7 @@ class ArenaZoneTest {
     void testOnlyScmeCommandRegistered() {
         com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> dispatcher =
                 new com.mojang.brigadier.CommandDispatcher<>();
-        com.eldodoron.Scme.command.ArenaLockCommand.register(dispatcher);
+        com.eldodoron.scme.command.ArenaLockCommand.register(dispatcher);
 
         assertNotNull(dispatcher.getRoot().getChild("scme"), "Command /scme must be registered");
         assertNull(dispatcher.getRoot().getChild("arenalock"), "Command alias /arenalock must NOT be registered");
@@ -975,48 +975,48 @@ class ArenaZoneTest {
     @Test
     void testDevDebugSettingsToggledOffByDefault() {
         // 1. Config spec defaults for developer tools, HUD badge, chat notifications, commands, generic catch-all, and size filter must be off; gameplay entity tracking stays on
-        assertEquals(Boolean.FALSE, com.eldodoron.Scme.config.ScmeConfig.ENABLE_DEVELOPER_TOOLS.getDefault(),
+        assertEquals(Boolean.FALSE, com.eldodoron.scme.config.ScmeConfig.ENABLE_DEVELOPER_TOOLS.getDefault(),
                 "Developer tools config specification must default to false");
-        assertEquals(Boolean.FALSE, com.eldodoron.Scme.config.ScmeConfig.SHOW_HUD_INDICATOR.getDefault(),
+        assertEquals(Boolean.FALSE, com.eldodoron.scme.config.ScmeConfig.SHOW_HUD_INDICATOR.getDefault(),
                 "HUD indicator config specification must default to false");
-        assertEquals(Boolean.FALSE, com.eldodoron.Scme.config.ScmeConfig.SEND_CHAT_NOTIFICATIONS.getDefault(),
+        assertEquals(Boolean.FALSE, com.eldodoron.scme.config.ScmeConfig.SEND_CHAT_NOTIFICATIONS.getDefault(),
                 "Chat notifications config specification must default to false");
-        assertEquals(Boolean.TRUE, com.eldodoron.Scme.config.ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.getDefault(),
+        assertEquals(Boolean.TRUE, com.eldodoron.scme.config.ScmeConfig.EXPAND_ENTITY_TRACKING_IN_ARENA.getDefault(),
                 "Gameplay entity tracking must remain true by default");
-        assertEquals(Boolean.FALSE, com.eldodoron.Scme.config.ScmeConfig.ENABLE_COMMANDS.getDefault(),
+        assertEquals(Boolean.FALSE, com.eldodoron.scme.config.ScmeConfig.ENABLE_COMMANDS.getDefault(),
                 "Commands config specification must default to false");
-        assertEquals(Boolean.FALSE, com.eldodoron.Scme.config.ScmeConfig.CONSIDER_ALL_STRUCTURES.getDefault(),
+        assertEquals(Boolean.FALSE, com.eldodoron.scme.config.ScmeConfig.CONSIDER_ALL_STRUCTURES.getDefault(),
                 "Consider All Structures must default to false");
-        assertEquals(0, com.eldodoron.Scme.config.ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.getDefault(),
+        assertEquals(0, com.eldodoron.scme.config.ScmeConfig.BOSS_STRUCTURE_MIN_HORIZONTAL_SPAN_SUM.getDefault(),
                 "Structure size filter (min horizontal span sum) must default to 0 (off)");
-        assertFalse(com.eldodoron.Scme.client.ClientArenaState.isDeveloperToolsEnabled(),
+        assertFalse(com.eldodoron.scme.client.ClientArenaState.isDeveloperToolsEnabled(),
                 "Developer tools must be disabled when config spec is unloaded or default");
 
         // 2. All client keybinds must be unbound by default
-        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.Scme.client.ClientEvents.TOGGLE_HUD_KEY.getDefaultKey());
-        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.Scme.client.ClientEvents.QUICK_LOCK_KEY.getDefaultKey());
-        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.Scme.client.ClientEvents.CAPTURE_SNAPSHOT_KEY.getDefaultKey());
-        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.Scme.client.ClientEvents.OPEN_CONFIG_KEY.getDefaultKey());
-        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.Scme.client.ClientEvents.TOGGLE_OUTLINE_KEY.getDefaultKey());
+        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.scme.client.ClientEvents.TOGGLE_HUD_KEY.getDefaultKey());
+        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.scme.client.ClientEvents.QUICK_LOCK_KEY.getDefaultKey());
+        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.scme.client.ClientEvents.CAPTURE_SNAPSHOT_KEY.getDefaultKey());
+        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.scme.client.ClientEvents.OPEN_CONFIG_KEY.getDefaultKey());
+        assertEquals(com.mojang.blaze3d.platform.InputConstants.UNKNOWN, com.eldodoron.scme.client.ClientEvents.TOGGLE_OUTLINE_KEY.getDefaultKey());
 
         // 3. ClientArenaState must reset to all dev/debug overlays off
-        com.eldodoron.Scme.client.ClientArenaState.setDebugOverlayVisible(true);
-        com.eldodoron.Scme.client.ClientArenaState.setOutlineVisible(true);
-        com.eldodoron.Scme.client.ClientArenaState.resetToDefaults();
+        com.eldodoron.scme.client.ClientArenaState.setDebugOverlayVisible(true);
+        com.eldodoron.scme.client.ClientArenaState.setOutlineVisible(true);
+        com.eldodoron.scme.client.ClientArenaState.resetToDefaults();
 
-        assertFalse(com.eldodoron.Scme.client.ClientArenaState.isDebugOverlayVisible(),
+        assertFalse(com.eldodoron.scme.client.ClientArenaState.isDebugOverlayVisible(),
                 "Telemetry debug overlay must be off by default");
-        assertFalse(com.eldodoron.Scme.client.ClientArenaState.isOutlineVisible(),
+        assertFalse(com.eldodoron.scme.client.ClientArenaState.isOutlineVisible(),
                 "3D Arena Outline must be off by default");
-        assertTrue(com.eldodoron.Scme.client.ClientArenaState.isHudVisible(),
+        assertTrue(com.eldodoron.scme.client.ClientArenaState.isHudVisible(),
                 "Standard player HUD badge should remain enabled by default");
-        assertNull(com.eldodoron.Scme.client.ClientArenaState.getActiveZone(),
+        assertNull(com.eldodoron.scme.client.ClientArenaState.getActiveZone(),
                 "Active zone must default to null");
 
         // 4. Automated debug telemetry recording must not trigger when dev debug overlay is off
-        com.eldodoron.Scme.client.ArenaDebugRecorder.onArenaActivated(null);
-        com.eldodoron.Scme.client.ArenaDebugRecorder.onClientTick();
-        com.eldodoron.Scme.client.ArenaDebugRecorder.onArenaReleased(null);
+        com.eldodoron.scme.client.ArenaDebugRecorder.onArenaActivated(null);
+        com.eldodoron.scme.client.ArenaDebugRecorder.onClientTick();
+        com.eldodoron.scme.client.ArenaDebugRecorder.onArenaReleased(null);
         // Completed without exceptions or I/O writes
     }
 
@@ -1305,13 +1305,13 @@ class ArenaZoneTest {
 
     @Test
     void testClientUnlockTransitionState() {
-        assertEquals(16, com.eldodoron.Scme.client.ClientArenaState.UNLOCK_TRANSITION_DURATION,
+        assertEquals(16, com.eldodoron.scme.client.ClientArenaState.UNLOCK_TRANSITION_DURATION,
                 "Unlock transition duration must be 16 client ticks");
 
-        com.eldodoron.Scme.client.ClientArenaState.resetToDefaults();
-        assertFalse(com.eldodoron.Scme.client.ClientArenaState.isUnlockTransitionActive());
-        assertEquals(0, com.eldodoron.Scme.client.ClientArenaState.getUnlockTransitionTicks());
-        assertEquals(1.0F, com.eldodoron.Scme.client.ClientArenaState.getUnlockTransitionProgress(0.0F));
+        com.eldodoron.scme.client.ClientArenaState.resetToDefaults();
+        assertFalse(com.eldodoron.scme.client.ClientArenaState.isUnlockTransitionActive());
+        assertEquals(0, com.eldodoron.scme.client.ClientArenaState.getUnlockTransitionTicks());
+        assertEquals(1.0F, com.eldodoron.scme.client.ClientArenaState.getUnlockTransitionProgress(0.0F));
 
         // When locked, unlock transition is inactive
         ArenaZone testZone = new ArenaZone(
@@ -1319,14 +1319,14 @@ class ArenaZoneTest {
                 ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
                 0, 0, 8, 120, 140, false
         );
-        com.eldodoron.Scme.client.ClientArenaState.setActiveZone(testZone);
-        assertTrue(com.eldodoron.Scme.client.ClientArenaState.isActive());
-        assertFalse(com.eldodoron.Scme.client.ClientArenaState.isUnlockTransitionActive());
+        com.eldodoron.scme.client.ClientArenaState.setActiveZone(testZone);
+        assertTrue(com.eldodoron.scme.client.ClientArenaState.isActive());
+        assertFalse(com.eldodoron.scme.client.ClientArenaState.isUnlockTransitionActive());
 
         // On unlock (set active zone to null), transition ticks should begin
         // Note: in unit tests Minecraft.getInstance() is mocked/null so setActiveZone sets activeZone directly.
         // Let's test the onClientTick and progress calculation methods
-        com.eldodoron.Scme.client.ClientArenaState.resetToDefaults();
+        com.eldodoron.scme.client.ClientArenaState.resetToDefaults();
     }
 
     @Test
@@ -1742,18 +1742,18 @@ class ArenaZoneTest {
 
     @Test
     void testPureScmeDirectoryResolutionAndStorage() {
-        assertEquals("scme", com.eldodoron.Scme.Scme.MODID);
+        assertEquals("scme", com.eldodoron.scme.Scme.MODID);
 
-        java.nio.file.Path storageDir = com.eldodoron.Scme.config.ConfigPersistenceManager.getStorageDirectory();
+        java.nio.file.Path storageDir = com.eldodoron.scme.config.ConfigPersistenceManager.getStorageDirectory();
         assertNotNull(storageDir);
         assertEquals("scme", storageDir.getFileName().toString(),
                 "ConfigPersistenceManager storage directory must strictly resolve to 'scme'");
 
-        assertEquals("key.scme.toggle_hud", com.eldodoron.Scme.client.ClientEvents.TOGGLE_HUD_KEY.getName());
-        assertEquals("key.scme.quick_lock", com.eldodoron.Scme.client.ClientEvents.QUICK_LOCK_KEY.getName());
-        assertEquals("key.scme.capture_snapshot", com.eldodoron.Scme.client.ClientEvents.CAPTURE_SNAPSHOT_KEY.getName());
-        assertEquals("key.scme.open_config", com.eldodoron.Scme.client.ClientEvents.OPEN_CONFIG_KEY.getName());
-        assertEquals("key.scme.toggle_outline", com.eldodoron.Scme.client.ClientEvents.TOGGLE_OUTLINE_KEY.getName());
+        assertEquals("key.scme.toggle_hud", com.eldodoron.scme.client.ClientEvents.TOGGLE_HUD_KEY.getName());
+        assertEquals("key.scme.quick_lock", com.eldodoron.scme.client.ClientEvents.QUICK_LOCK_KEY.getName());
+        assertEquals("key.scme.capture_snapshot", com.eldodoron.scme.client.ClientEvents.CAPTURE_SNAPSHOT_KEY.getName());
+        assertEquals("key.scme.open_config", com.eldodoron.scme.client.ClientEvents.OPEN_CONFIG_KEY.getName());
+        assertEquals("key.scme.toggle_outline", com.eldodoron.scme.client.ClientEvents.TOGGLE_OUTLINE_KEY.getName());
     }
 
     @Test
@@ -1794,20 +1794,20 @@ class ArenaZoneTest {
         assertTrue(concreteList.contains(ArenaBorderStyle.OFF));
 
         // 2. ArenaBorderColorHelper color parsing & hue shifting
-        assertEquals(0xFF5500, com.eldodoron.Scme.client.border.ArenaBorderColorHelper.parseColor("#FF5500", 0));
-        assertEquals(0x00FF88, com.eldodoron.Scme.client.border.ArenaBorderColorHelper.parseColor("0x00FF88", 0));
-        assertEquals(0x123456, com.eldodoron.Scme.client.border.ArenaBorderColorHelper.parseColor("1193046", 0));
-        assertEquals(0x778899, com.eldodoron.Scme.client.border.ArenaBorderColorHelper.parseColor("not_a_color", 0x778899));
+        assertEquals(0xFF5500, com.eldodoron.scme.client.border.ArenaBorderColorHelper.parseColor("#FF5500", 0));
+        assertEquals(0x00FF88, com.eldodoron.scme.client.border.ArenaBorderColorHelper.parseColor("0x00FF88", 0));
+        assertEquals(0x123456, com.eldodoron.scme.client.border.ArenaBorderColorHelper.parseColor("1193046", 0));
+        assertEquals(0x778899, com.eldodoron.scme.client.border.ArenaBorderColorHelper.parseColor("not_a_color", 0x778899));
 
         // Hue shift: 0 and 360 degrees preserve the hue
         int pureRed = 0xFF0000;
-        int shifted0 = com.eldodoron.Scme.client.border.ArenaBorderColorHelper.applyHueShift(pureRed, 0);
-        int shifted360 = com.eldodoron.Scme.client.border.ArenaBorderColorHelper.applyHueShift(pureRed, 360);
+        int shifted0 = com.eldodoron.scme.client.border.ArenaBorderColorHelper.applyHueShift(pureRed, 0);
+        int shifted360 = com.eldodoron.scme.client.border.ArenaBorderColorHelper.applyHueShift(pureRed, 360);
         assertEquals(pureRed, shifted0);
         assertEquals(pureRed, shifted360);
 
         // Shifting pure red by 120 degrees produces green
-        int shifted120 = com.eldodoron.Scme.client.border.ArenaBorderColorHelper.applyHueShift(pureRed, 120);
+        int shifted120 = com.eldodoron.scme.client.border.ArenaBorderColorHelper.applyHueShift(pureRed, 120);
         int g120 = (shifted120 >> 8) & 0xFF;
         int r120 = (shifted120 >> 16) & 0xFF;
         assertTrue(g120 > 240 && r120 < 15, "120-degree shift of red must produce green");
@@ -1894,41 +1894,41 @@ class ArenaZoneTest {
 
         // 7. Test computeDistanceToEdge for CIRCLE, SQUARE, RECTANGLE, and DIAMOND
         // Square: center (0, 0), rx = 100
-        assertEquals(100.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.SQUARE, 0, 0, 0, 0, 100, 100), 0.001);
-        assertEquals(10.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.SQUARE, 90, 0, 0, 0, 100, 100), 0.001);
-        assertEquals(0.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.SQUARE, 100, 0, 0, 0, 100, 100), 0.001);
-        assertEquals(20.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.SQUARE, 120, 0, 0, 0, 100, 100), 0.001);
+        assertEquals(100.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.SQUARE, 0, 0, 0, 0, 100, 100), 0.001);
+        assertEquals(10.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.SQUARE, 90, 0, 0, 0, 100, 100), 0.001);
+        assertEquals(0.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.SQUARE, 100, 0, 0, 0, 100, 100), 0.001);
+        assertEquals(20.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.SQUARE, 120, 0, 0, 0, 100, 100), 0.001);
         // Far outside along an axis (CRITICAL: was 0 in prior attempt!)
-        assertEquals(900.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.SQUARE, 1000, 100, 0, 0, 100, 100), 0.001);
+        assertEquals(900.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.SQUARE, 1000, 100, 0, 0, 100, 100), 0.001);
         // Corner distance (hypot)
-        assertEquals(5.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.SQUARE, 103, 104, 0, 0, 100, 100), 0.001);
+        assertEquals(5.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.SQUARE, 103, 104, 0, 0, 100, 100), 0.001);
 
         // Rectangle: center (0, 0), rx = 100, rz = 50
-        assertEquals(50.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.RECTANGLE, 0, 0, 0, 0, 100, 50), 0.001);
-        assertEquals(5.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.RECTANGLE, 95, 0, 0, 0, 100, 50), 0.001);
-        assertEquals(5.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.RECTANGLE, 0, 45, 0, 0, 100, 50), 0.001);
-        assertEquals(900.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.RECTANGLE, 1000, 50, 0, 0, 100, 50), 0.001);
+        assertEquals(50.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.RECTANGLE, 0, 0, 0, 0, 100, 50), 0.001);
+        assertEquals(5.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.RECTANGLE, 95, 0, 0, 0, 100, 50), 0.001);
+        assertEquals(5.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.RECTANGLE, 0, 45, 0, 0, 100, 50), 0.001);
+        assertEquals(900.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.RECTANGLE, 1000, 50, 0, 0, 100, 50), 0.001);
 
         // Circle: center (0, 0), rx = 100
-        assertEquals(100.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.CIRCLE, 0, 0, 0, 0, 100, 100), 0.001);
-        assertEquals(0.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.CIRCLE, 0, 100, 0, 0, 100, 100), 0.001);
-        assertEquals(50.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.CIRCLE, 150, 0, 0, 0, 100, 100), 0.001);
+        assertEquals(100.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.CIRCLE, 0, 0, 0, 0, 100, 100), 0.001);
+        assertEquals(0.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.CIRCLE, 0, 100, 0, 0, 100, 100), 0.001);
+        assertEquals(50.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.CIRCLE, 150, 0, 0, 0, 100, 100), 0.001);
 
         // Diamond: center (0, 0), rx = 100
-        assertEquals(0.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.DIAMOND, 50, 50, 0, 0, 100, 100), 0.001);
-        assertEquals(0.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.DIAMOND, 100, 0, 0, 0, 100, 100), 0.001);
-        assertEquals(20.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.DIAMOND, 120, 0, 0, 0, 100, 100), 0.001);
-        assertEquals(900.0, com.eldodoron.Scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.DIAMOND, 1000, 0, 0, 0, 100, 100), 0.001);
+        assertEquals(0.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.DIAMOND, 50, 50, 0, 0, 100, 100), 0.001);
+        assertEquals(0.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.DIAMOND, 100, 0, 0, 0, 100, 100), 0.001);
+        assertEquals(20.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.DIAMOND, 120, 0, 0, 0, 100, 100), 0.001);
+        assertEquals(900.0, com.eldodoron.scme.client.border.ArenaBorderRenderer.computeDistanceToEdge(ArenaShape.DIAMOND, 1000, 0, 0, 0, 100, 100), 0.001);
 
         // 8. Achromatic white hue shifting and negative angles
         int white = 0xFFFFFF;
-        int whiteShifted120 = com.eldodoron.Scme.client.border.ArenaBorderColorHelper.applyHueShift(white, 120);
+        int whiteShifted120 = com.eldodoron.scme.client.border.ArenaBorderColorHelper.applyHueShift(white, 120);
         int gWhite = (whiteShifted120 >> 8) & 0xFF;
         int rWhite = (whiteShifted120 >> 16) & 0xFF;
         int bWhite = whiteShifted120 & 0xFF;
         assertTrue(gWhite > 240 && rWhite < 15 && bWhite < 15, "Shifting white by 120 degrees must produce saturated green");
 
-        int whiteShiftedNeg120 = com.eldodoron.Scme.client.border.ArenaBorderColorHelper.applyHueShift(white, -120);
+        int whiteShiftedNeg120 = com.eldodoron.scme.client.border.ArenaBorderColorHelper.applyHueShift(white, -120);
         int bWhiteNeg = whiteShiftedNeg120 & 0xFF;
         assertTrue(bWhiteNeg > 240, "Shifting white by -120 degrees must produce saturated blue");
     }

@@ -1,13 +1,13 @@
-package com.eldodoron.Scme.client.fog;
+package com.eldodoron.scme.client.fog;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.client.compat.AtmosphericsCompat;
-import com.eldodoron.Scme.client.compat.DistantHorizonsCompat;
-import com.eldodoron.Scme.client.shader.ScmeShaderIntegration;
-import com.eldodoron.Scme.config.ScmeConfig;
-import com.eldodoron.Scme.core.ArenaShape;
-import com.eldodoron.Scme.core.ArenaZone;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.client.compat.AtmosphericsCompat;
+import com.eldodoron.scme.client.compat.DistantHorizonsCompat;
+import com.eldodoron.scme.client.shader.ScmeShaderIntegration;
+import com.eldodoron.scme.config.ScmeConfig;
+import com.eldodoron.scme.core.ArenaShape;
+import com.eldodoron.scme.core.ArenaZone;
 import com.mojang.blaze3d.shaders.AbstractUniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;

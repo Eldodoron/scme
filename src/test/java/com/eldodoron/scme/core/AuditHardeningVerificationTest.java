@@ -1,15 +1,15 @@
-package com.eldodoron.Scme.core;
+package com.eldodoron.scme.core;
 
-import com.eldodoron.Scme.api.ScmeApi;
-import com.eldodoron.Scme.client.ClientArenaState;
-import com.eldodoron.Scme.client.border.ArenaBorderColorHelper;
-import com.eldodoron.Scme.client.border.ArenaBorderRenderer;
-import com.eldodoron.Scme.command.ArenaLockCommand;
-import com.eldodoron.Scme.config.ConfigPersistenceManager;
-import com.eldodoron.Scme.config.ScmeConfig;
-import com.eldodoron.Scme.network.C2SToggleQuickLockPayload;
-import com.eldodoron.Scme.network.ModNetwork;
-import com.eldodoron.Scme.network.S2CArenaLockSyncPayload;
+import com.eldodoron.scme.api.ScmeApi;
+import com.eldodoron.scme.client.ClientArenaState;
+import com.eldodoron.scme.client.border.ArenaBorderColorHelper;
+import com.eldodoron.scme.client.border.ArenaBorderRenderer;
+import com.eldodoron.scme.command.ArenaLockCommand;
+import com.eldodoron.scme.config.ConfigPersistenceManager;
+import com.eldodoron.scme.config.ScmeConfig;
+import com.eldodoron.scme.network.C2SToggleQuickLockPayload;
+import com.eldodoron.scme.network.ModNetwork;
+import com.eldodoron.scme.network.S2CArenaLockSyncPayload;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ChunkTrackingView;

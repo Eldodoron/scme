@@ -1,6 +1,6 @@
-package com.eldodoron.Scme.core;
+package com.eldodoron.scme.core;
 
-import com.eldodoron.Scme.config.ScmeConfig;
+import com.eldodoron.scme.config.ScmeConfig;
 import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.world.level.ChunkPos;
 

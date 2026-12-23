@@ -1,13 +1,14 @@
-package com.eldodoron.Scme.mixin.server;
+package com.eldodoron.scme.mixin.server;
 
-import com.eldodoron.Scme.core.ArenaChunkTrackingView;
-import com.eldodoron.Scme.core.ArenaDetector;
-import com.eldodoron.Scme.core.ArenaLockManager;
-import com.eldodoron.Scme.core.ArenaZone;
-import com.eldodoron.Scme.core.EntryWaveChunkTrackingView;
-import com.eldodoron.Scme.core.WaveChunkTrackingView;
-import com.eldodoron.Scme.core.WaveLoadingController;
-import com.eldodoron.Scme.network.ModNetwork;
+import com.eldodoron.scme.api.ReleaseReason;
+import com.eldodoron.scme.core.ArenaChunkTrackingView;
+import com.eldodoron.scme.core.ArenaDetector;
+import com.eldodoron.scme.core.ArenaLockManager;
+import com.eldodoron.scme.core.ArenaZone;
+import com.eldodoron.scme.core.EntryWaveChunkTrackingView;
+import com.eldodoron.scme.core.WaveChunkTrackingView;
+import com.eldodoron.scme.core.WaveLoadingController;
+import com.eldodoron.scme.network.ModNetwork;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket;
 import net.minecraft.network.protocol.game.ClientboundSetChunkCacheRadiusPacket;
@@ -148,6 +149,26 @@ public abstract class ChunkMapMixin {
         ArenaZone targetLock = ArenaDetector.detectArena(player, previousLock, manualOverride).orElse(null);
 
         if (targetLock != null && targetLock.dimensionId().equals(this.level.dimension().location())) {
+            boolean isNewEntry = previousLock == null || !previousLock.id().equals(targetLock.id());
+            if (isNewEntry) {
+                ArenaZone approved = ArenaLockManager.evaluatePreEnter(
+                        player,
+                        targetLock,
+                        this.level.dimension().location(),
+                        ArenaDetector.getServerTick(this.level)
+                );
+                if (approved != null) {
+                    targetLock = approved;
+                } else if (previousLock != null
+                        && ArenaDetector.canRetainPreviousLockAfterPreEnterVeto(player, previousLock, manualOverride)) {
+                    targetLock = previousLock;
+                } else {
+                    targetLock = null;
+                }
+            }
+        }
+
+        if (targetLock != null && targetLock.dimensionId().equals(this.level.dimension().location())) {
             SectionPos oldSectionPos = player.getLastSectionPos();
             SectionPos arenaCenterPos = targetLock.centerSectionPos();
             boolean inPlayerMap = this.playerMap.getAllPlayers().contains(player);
@@ -190,8 +211,27 @@ public abstract class ChunkMapMixin {
 
                 // Notify SCME clients before center/chunk view updates so ClientChunkCache expands via S2C payload
                 // without sending ClientboundSetChunkCacheRadiusPacket (which mutates Options.serverRenderDistance).
-                if (!targetLock.equals(previousLock)) {
+                boolean zoneChanged = !targetLock.equals(previousLock);
+                boolean isNewArena = previousLock == null || !previousLock.id().equals(targetLock.id());
+                if (zoneChanged) {
                     ArenaLockManager.notifyLockActivated(player, targetLock, ArenaDetector.getBossMatchedEntity(player));
+                    if (isNewArena) {
+                        ArenaLockManager.fireEnterEvent(player, targetLock, previousLock);
+                    } else {
+                        ArenaLockManager.fireUpdateEvent(player, previousLock, targetLock);
+                    }
+                    // Re-read active lock in case an Enter/Update listener mutated bounds or released the player
+                    ArenaZone postEventLock = ArenaLockManager.getActiveLock(uuid);
+                    if (postEventLock == null) {
+                        ci.cancel();
+                        return;
+                    }
+                    if (!postEventLock.equals(targetLock)) {
+                        targetLock = postEventLock;
+                        arenaCenterPos = targetLock.centerSectionPos();
+                        player.setLastSectionPos(arenaCenterPos);
+                        Scme$updateArenaTicket(uuid, targetLock);
+                    }
                 }
                 boolean sendVanillaRadius = Scme$shouldSendVanillaCacheRadius(player);
                 int targetVanillaRadius = ModNetwork.computeVanillaClientCacheRadius(this.serverViewDistance, targetLock);
@@ -211,7 +251,6 @@ public abstract class ChunkMapMixin {
                     player.connection.send(new ClientboundSetChunkCacheRadiusPacket(targetVanillaRadius));
                 }
 
-                boolean isNewArena = previousLock == null || !previousLock.id().equals(targetLock.id());
                 WaveLoadingController.EntryWaveTransition existingEntry = WaveLoadingController.getEntryTransition(uuid);
                 if (isNewArena
                         && WaveLoadingController.isSmoothTransitionsEnabled()
@@ -270,6 +309,7 @@ public abstract class ChunkMapMixin {
             ArenaLockManager.removeActiveLock(uuid);
             Scme$updateArenaTicket(uuid, null);
             ArenaLockManager.notifyLockReleased(player, previousLock, releaseReason, ArenaDetector.getBossMatchedEntity(player));
+            ArenaLockManager.fireExitEvent(player, previousLock, ReleaseReason.fromString(releaseReason));
             ArenaDetector.clearPlayerBossState(uuid);
 
             // Always recenter ClientChunkCache on the player's exit chunk AFTER S2C unlock (so SCME's
@@ -481,13 +521,19 @@ public abstract class ChunkMapMixin {
             String bossMatched = ArenaDetector.getBossMatchedEntity(uuid);
             ArenaLockManager.clearPlayerState(uuid);
             ArenaDetector.clearPlayerBossState(uuid);
-            if (active != null && !player.hasDisconnected() && player.connection != null) {
-                if (Scme$shouldSendVanillaCacheRadius(player)) {
-                    player.connection.send(new ClientboundSetChunkCacheRadiusPacket(
-                            ModNetwork.computeVanillaClientCacheRadius(this.serverViewDistance, null)
-                    ));
+            if (active != null) {
+                ReleaseReason exitReason = player.hasDisconnected()
+                        ? ReleaseReason.DISCONNECTED
+                        : ReleaseReason.DIMENSION_CHANGE;
+                if (!player.hasDisconnected() && player.connection != null) {
+                    if (Scme$shouldSendVanillaCacheRadius(player)) {
+                        player.connection.send(new ClientboundSetChunkCacheRadiusPacket(
+                                ModNetwork.computeVanillaClientCacheRadius(this.serverViewDistance, null)
+                        ));
+                    }
+                    ArenaLockManager.notifyLockReleased(player, active, "DIMENSION", bossMatched);
                 }
-                ArenaLockManager.notifyLockReleased(player, active, "DIMENSION", bossMatched);
+                ArenaLockManager.fireExitEvent(player, active, exitReason);
             }
         }
     }

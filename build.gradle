@@ -29,6 +29,14 @@ repositories {
             includeGroup "maven.modrinth"
         }
     }
+    maven {
+        name = "Latvian"
+        url = "https://maven.latvian.dev/releases"
+        content {
+            includeGroup "dev.latvian.mods"
+            includeGroup "dev.latvian.apps"
+        }
+    }
 }
 
 base {
@@ -69,6 +77,7 @@ dependencies {
     implementation "net.neoforged:neoforge:${neo_version}"
     compileOnly "me.shedaniel.cloth:cloth-config-neoforge:15.0.140"
     testImplementation "me.shedaniel.cloth:cloth-config-neoforge:15.0.140"
+    compileOnly "dev.latvian.mods:kubejs-neoforge:2101.7.2-build.382"
     compileOnly "maven.modrinth:Xs0XTOVv:TuyyGndu"
     testImplementation "maven.modrinth:Xs0XTOVv:TuyyGndu"
     compileOnly fileTree(dir: 'compile-libs', include: ['*.jar'])

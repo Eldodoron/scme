@@ -1,6 +1,6 @@
-package com.eldodoron.Scme.mixin.server;
+package com.eldodoron.scme.mixin.server;
 
-import com.eldodoron.Scme.core.WaveChunkTrackingView;
+import com.eldodoron.scme.core.WaveChunkTrackingView;
 import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.world.level.ChunkPos;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 /**
  * Ensures {@link ChunkTrackingView#difference} computes an exact set delta when transitioning
  * between Vanilla's {@link ChunkTrackingView.Positioned}, our shape-aware
- * {@link com.eldodoron.Scme.core.ArenaChunkTrackingView} ({@code CIRCLE}, {@code SQUARE}, {@code DIAMOND}, {@code RECTANGLE}),
+ * {@link com.eldodoron.scme.core.ArenaChunkTrackingView} ({@code CIRCLE}, {@code SQUARE}, {@code DIAMOND}, {@code RECTANGLE}),
  * and our exit-transition {@link WaveChunkTrackingView}.
  */
 @Mixin(ChunkTrackingView.class)

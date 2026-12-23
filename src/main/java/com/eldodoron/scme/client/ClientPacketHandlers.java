@@ -1,7 +1,8 @@
-package com.eldodoron.Scme.client;
+package com.eldodoron.scme.client;
 
-import com.eldodoron.Scme.network.S2CArenaLockSyncPayload;
-import com.eldodoron.Scme.network.S2CDismissedArenasSyncPayload;
+import com.eldodoron.scme.api.ReleaseReason;
+import com.eldodoron.scme.network.S2CArenaLockSyncPayload;
+import com.eldodoron.scme.network.S2CDismissedArenasSyncPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
@@ -17,11 +18,11 @@ public final class ClientPacketHandlers {
             if (payload.locked()) {
                 ArenaDebugRecorder.recordBossMatchedEntity(payload.bossMatchedEntity());
                 ArenaDebugRecorder.recordReleaseReason("NONE");
-                ClientArenaState.setActiveZone(payload.toArenaZone());
+                ClientArenaState.setActiveZone(payload.toArenaZone(), ReleaseReason.UNKNOWN);
             } else {
                 ArenaDebugRecorder.recordReleaseReason(payload.releaseReason());
                 ArenaDebugRecorder.recordBossMatchedEntity(payload.bossMatchedEntity());
-                ClientArenaState.setActiveZone(null);
+                ClientArenaState.setActiveZone(null, ReleaseReason.fromString(payload.releaseReason()));
             }
         });
     }

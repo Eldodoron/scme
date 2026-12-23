@@ -8,7 +8,7 @@ This document serves as the master planning board for upcoming features, user ex
 
 ### Philosophy & Usability
 - **Direct Manual Tuning (Zero Presets):** Presets are explicitly omitted to preserve total user autonomy. Every player configures the engine according to their specific hardware, render distance, and modpack needs.
-- **Dedicated General Page:** The intuitive control room of the mod. Features plain-language descriptions, sliders, and toggles without technical jargon or artificial presets.
+- **Dedicated General Page:** Primary settings screen with plain-language descriptions, sliders, and toggles without presets.
 
 ### 5 Functional Category Tabs
 1. **General:**
@@ -19,7 +19,7 @@ This document serves as the master planning board for upcoming features, user ex
    - Generic Structure Threshold slider (0 to 200 blocks horizontal footprint; 0 = consider all structures).
    - Clear Interior Fog toggle.
 2. **Visuals & Outlines:**
-   - 3D Arena Boundary mode (Wireframe vs. Diegetic Proximity Energy Forcefield).
+   - 3D Arena Boundary mode (Wireframe vs. In-World Proximity Border).
    - Proximity warning distance (default 14 blocks).
    - Outer rim fog horizon expansion toggle.
    - Thematic skybox & fog color tinting per boss structure.
@@ -70,7 +70,7 @@ This document serves as the master planning board for upcoming features, user ex
 ## Priority 3: Visual & Boundary FX (Proximity Forcefield & Shaders)
 
 ### 1. Proximity-Based Translucent Energy Barrier
-- **Diegetic Forcefield:** Instead of intrusive debug lines, render a shimmering translucent energy barrier along the arena perimeter.
+- **In-World Border:** Instead of debug wireframes, render a translucent perimeter border that fades in near the edge.
 - **Proximity Alpha Ramping:** Invisible deep inside the arena ($\alpha = 0$), smoothly fading in when within $D_{\text{warn}} = 14\text{m}$ of the edge:
   $$\alpha(d) = \text{clamp}\left(\frac{D_{\text{warn}} - d_{\text{edge}}}{D_{\text{warn}}}, 0.0, 1.0\right)^{1.8} \times (0.85 + 0.15 \sin(3.5 \cdot t + \phi))$$
 - **Distance-to-Edge Formulas:**
@@ -127,16 +127,60 @@ This document serves as the master planning board for upcoming features, user ex
 
 ---
 
-## Priority 6: Modpack & Datapack Integration
+## Priority 6: Public Java API, KubeJS 7.2 & Datapack Integration
 
-### 1. Datapack Tag & JSON Arena Registry
-- **Tag Discovery:** Automatically parses `#minecraft:boss_structures`, `#c:boss_structures`, and `#scme:boss_structures`. Modpacks simply tag structures to activate SCME without touching Java code or configs.
-- **JSON Structure Arena Format:** Loads custom definitions from `data/<namespace>/scme_arenas/<id>.json` via `SimpleJsonResourceReloadListener` on `/reload`.
+Java API, reloadable datapack formats, and an optional KubeJS 7.2 plugin so boss mods, minimaps, HUD/music mods, and modpacks can register and query SCME arenas without hardcoded mod support inside SCME.
 
-### 2. In-Game Combat HUD & Minimap Integration
+### Prep Step: Package ABI Normalization
+- **Lowercase Package Alignment:** Normalize `com.eldodoron.Scme.*` -> `com.eldodoron.scme.*` across the repository (`scme.mixins.json`, `neoforge.mods.toml`, tests, and plugin files) before locking the public API v1 ABI so directories match Java packages on case-sensitive filesystems.
+
+### Phase 1: Core Java & NeoForge 1.21.1 API (`com.eldodoron.scme.api.*`)
+- **Public Contracts (`api/` & `api/client/`):**
+  - `ArenaView`: Read-only interface exposing JavaBean getters (`getId()`, `getProfileId()`, `getDisplayName()`, shape, chunk/block bounds, visuals, metadata) implemented by `ArenaZone`. Separates **profile/template ID** (`ResourceLocation`) from **live instance ID** (dimension + origin or entity UUID) and preserves binary compatibility as internal fields change.
+  - `ArenaZoneBuilder`: Builder with distinct method names per parameter count (avoiding same-arity `String` / `ResourceLocation` / enum overloads that trigger Rhino ambiguity errors).
+  - `ArenaVisuals` & Synced Metadata: Carry `Optional<ArenaVisuals>` (per-field overrides for border style, color, alpha) and a size-capped `Map<String, String>` metadata map (`<= 32` entries, `<= 64/128` chars in `StreamCodec`) inside `S2CArenaLockSyncPayload` alongside `profileId` for sharing state across mods (e.g., `"phase": "2"`, `"music": "mymod:crimson_theme"`). Local client `global_border_style = OFF` overrides take priority.
+- **3 Registration Lifecycles:**
+  1. **JVM / Mod-Lifetime** (thread-safe `ConcurrentHashMap` / `CopyOnWriteArrayList` for parallel `FMLCommonSetupEvent`): structure profiles, `BossStateProvider`, `DynamicArenaProvider` (integer `priority` with `ResourceLocation` tie-breaking).
+  2. **Reload-Scoped:** Datapack JSON and `ScmeReloadEvent` / KubeJS `server_scripts` registrations, cleared and rebuilt on `/reload`.
+  3. **World / Runtime-Scoped & Entity-Bound:** Cleared on `ServerStoppedEvent`.
+- **Entity-Bound Arenas:**
+  - `bindArenaToEntity(LivingEntity, BoundArenaSpec)` deduplicated by `entity.getUUID()`.
+  - `AnchorMode`: `FIXED_AT_BIND` (default, avoids chunk shifts as bosses walk) and `RECENTER_ON_THRESHOLD` (re-anchors with cooldown and shrink/grace handling if a boss teleports far away).
+  - **Chunk Unload vs. Defeat:** Drops in-memory `LivingEntity` references on `RemovalReason.UNLOADED_TO_CHUNK`, supports `.persistent(true)` via NeoForge `AttachmentType<BoundArenaSpec>` (`Codec`) to rebind when the entity reloads from disk, and unlocks players on `BossState.DEFEATED` / `!isAlive()` / `isDying()` without waiting for corpse despawn.
+- **Quad-State Boss Provider:**
+  - `BossStateProvider` evaluating `(LivingEntity, ArenaContext)` -> `NOT_MATCHED | DORMANT | ACTIVE | DEFEATED` to distinguish inactive bosses, active combat, and death animations.
+- **NeoForge Lifecycle Events (`NeoForge.EVENT_BUS`):**
+  - `ScmeArenaEvent.PreEnter` (`ICancellableEvent`): Mutable `setZone(ArenaZone)` setter to adjust bounds, shape, visuals, or metadata before locking. Default `cancel()` applies a 50-tick per-`(player, instance)` cooldown to prevent per-tick spam while allowing in-bounds unlocks; `cancelUntilExit()` suppresses re-checks until the player exits bounds.
+  - `ScmeArenaEvent.Enter`, `ScmeArenaEvent.Exit` (typed `ReleaseReason`: `EXITED_BOUNDS`, `BOSS_DEFEATED`, `MANUAL_RELEASE`, `DIMENSION_CHANGE`, `ARENA_REMOVED`, `DISABLED`, `DISCONNECTED`, `UNKNOWN`), and `ScmeArenaEvent.Update` (bounds/visuals/metadata changes).
+  - `ScmeReloadEvent`: Fired on the main server thread after datapack JSON reload completes.
+- **Spatial Queries & Live Mutations:**
+  - Queries: `isChunkInActiveArena(level, chunkPos)`, `getActiveArenasContaining(level, blockPos)`, `getPlayersInArena(instanceId)`, `getPlayersInProfile(profileId)`.
+  - Mutations: `updateArenaBounds(instanceId, ..., ShrinkPolicy)`, `updateArenaVisuals(instanceId, ...)`, `updateArenaMetadata(instanceId, ...)` — applied to all players currently locked to that `instanceId`.
+  - `ShrinkPolicy`: `PULL_INWARD`, `GRACE_BOUNDARY`, `RELEASE_OUTSIDE`.
+- **Priority & Precedence Rules:**
+  - *Spatial Overlap Priority:* Manual Locks -> Entity-Bound Active Arenas -> Dynamic Providers (by `priority`, then `ResourceLocation`) -> Static Arenas (runtime -> KubeJS/datapack -> user config -> mod API) -> Built-in Structure & Dimension Detectors.
+  - *Data / Profile Precedence:* Built-in Defaults -> Mod API Registrations -> Datapack JSON / KubeJS `server_scripts` -> Sparse User Overrides (TOML / `user_structures.json`).
+- **Client API (`com.eldodoron.scme.api.client.*`):**
+  - `ScmeClientApi`: Exposes `ArenaView` geometry, `isLocked()`, `getDistanceToEdge(Vec3)`, resolved visuals, and synced metadata without importing client-only classes.
+  - `ScmeClientArenaEvent.LockChanged` & `ScmeClientArenaEvent.Updated` client events.
+
+### Phase 2: Datapack JSON, Tags & Optional KubeJS 7.2 Plugin
+- **Reloadable Datapack JSON & Tags:**
+  - **Codec-Backed `SimpleJsonResourceReloadListener`** (registered via `AddReloadListenerEvent`, not startup-only `DataPackRegistryEvent.NewRegistry`):
+    - `data/<namespace>/scme_structure_profiles/<id>.json` (structure profiles, shapes, padding, activation mode, visuals)
+    - `data/<namespace>/scme_arenas/<id>.json` (static coordinate arenas)
+  - **Client Sync:** Syncs merged reload-scoped profiles and modes to clients via `OnDatapackSyncEvent` (`S2CSyncDatapackArenasPayload`), covering player login and `/reload`, and calls `ArenaDetector.bumpConfigVersion()`.
+  - **Dynamic Tag Discovery:** Parses `#minecraft:boss_structures`, `#c:boss_structures`, `#scme:boss_structures` (`Registries.STRUCTURE`) and `#scme:boss_entities` (`Registries.ENTITY_TYPE`).
+- **Optional KubeJS 7.2 Plugin (`compileOnly`):**
+  - Loaded via `src/main/resources/kubejs.plugins.txt` (`ScmeKubeJSPlugin` and `ScmeKubeJSClientPlugin client`) with no references from core mod classes.
+  - **KubeJS 7.2 Reload Order:** `ServerScriptManager.createPackResources` runs `server_scripts` -> `SimpleJsonResourceReloadListener.apply(...)` loads datapack JSONs -> SCME fires `ScmeReloadEvent` bridged to `ScmeEvents.registerProfiles` / `ScmeEvents.registerArenas` -> `OnDatapackSyncEvent` syncs the merged state to clients.
+  - **Server Bindings & Events:** `SCME` binding (wrapped in non-record `KubeArenaView` and `KubeStructureProfileView` for Rhino bean properties), enum `TypeWrapper`s, and `ScmeEvents` (`registerProfiles`, `registerArenas`, `preEnter`, `enter`, `exit`, `update`).
+  - **Client Bindings & Events:** `SCMEClient` binding (`bindings.type().isClient()`) and `ScmeClientEvents` (`ScriptType.CLIENT`: `lockChanged`, `updated`).
+
+### In-Game Combat HUD & Minimap Integration
 - **Perimeter Proximity Radar:** Minimalist HUD blip indicating distance $d_{\text{edge}}$ in meters to the nearest barrier wall.
 - **Boss Azimuth Blip:** Tracks relative angle $\theta = \text{atan2}(\Delta z, \Delta x) - \text{yaw}_{\text{player}}$ to show the boss position on the radar ring.
-- **Minimap API Event:** Dispatches `SCMERenderMinimapRingEvent` allowing **Xaero's Minimap**, **JourneyMap**, and **FTB Chunks** to draw high-contrast boundary rings.
+- **Minimap Integration:** Powered by `ScmeClientApi` geometry snapshots and `ScmeClientArenaEvent` (plus optional `SCMERenderMinimapRingEvent`), enabling **Xaero's Minimap**, **JourneyMap**, and **FTB Chunks** to draw high-contrast boundary rings.
 
 ---
 

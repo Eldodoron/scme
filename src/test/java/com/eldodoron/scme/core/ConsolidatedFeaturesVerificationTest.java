@@ -1,4 +1,4 @@
-package com.eldodoron.Scme.core;
+package com.eldodoron.scme.core;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -330,10 +330,10 @@ public class ConsolidatedFeaturesVerificationTest {
             assertEquals(40, refreshedYeti.verticalExitBufferBlocks(), "Live refresh must update verticalExitBufferBlocks");
 
             // 4. Verify saveCustomStructureStrings does not clobber modified vertical sliders
-            com.eldodoron.Scme.config.ConfigPersistenceManager.saveStructureProfile(
+            com.eldodoron.scme.config.ConfigPersistenceManager.saveStructureProfile(
                     StructureArenaProfiles.getProfile("block_factorys_bosses:yeti_hideout")
             );
-            com.eldodoron.Scme.config.ConfigPersistenceManager.saveCustomStructureStrings(java.util.List.of());
+            com.eldodoron.scme.config.ConfigPersistenceManager.saveCustomStructureStrings(java.util.List.of());
             StructureArenaProfiles.Profile afterCustomSave = StructureArenaProfiles.getProfile("block_factorys_bosses:yeti_hideout");
             assertNotNull(afterCustomSave);
             assertEquals(64, afterCustomSave.extraSkyHeadroomBlocks(),
@@ -342,7 +342,7 @@ public class ConsolidatedFeaturesVerificationTest {
                     "Custom structure save must preserve modified vertical leave distance on built-in structures");
         } finally {
             // Restore built-in default
-            com.eldodoron.Scme.config.ConfigPersistenceManager.removeStructureProfile("block_factorys_bosses:yeti_hideout");
+            com.eldodoron.scme.config.ConfigPersistenceManager.removeStructureProfile("block_factorys_bosses:yeti_hideout");
             StructureArenaProfiles.register(StructureArenaProfiles.getBuiltInProfile("block_factorys_bosses:yeti_hideout"));
         }
     }
@@ -366,9 +366,9 @@ public class ConsolidatedFeaturesVerificationTest {
         }
 
         // 2. Verify ScmeShaderIntegration uniform state updates on lock and unlock
-        com.eldodoron.Scme.client.ClientArenaState.clear();
-        assertEquals(0, com.eldodoron.Scme.client.shader.ScmeShaderIntegration.getIsInArena());
-        assertFalse(com.eldodoron.Scme.client.shader.ScmeShaderIntegration.isShaderPackInUse());
+        com.eldodoron.scme.client.ClientArenaState.clear();
+        assertEquals(0, com.eldodoron.scme.client.shader.ScmeShaderIntegration.getIsInArena());
+        assertFalse(com.eldodoron.scme.client.shader.ScmeShaderIntegration.isShaderPackInUse());
 
         ArenaZone testZone = new ArenaZone(
                 "boss_struct:cataclysm:burning_arena:0_0",
@@ -377,8 +377,8 @@ public class ConsolidatedFeaturesVerificationTest {
                 10, 20, 6, 8, ArenaShape.RECTANGLE,
                 96, 128, 112, 144, 40, 100, 12, false
         );
-        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(testZone, 64.0);
-        var snap = com.eldodoron.Scme.client.shader.ScmeShaderIntegration.getUniformSnapshot();
+        com.eldodoron.scme.client.shader.ScmeShaderIntegration.updateFromZone(testZone, 64.0);
+        var snap = com.eldodoron.scme.client.shader.ScmeShaderIntegration.getUniformSnapshot();
         assertEquals(1, snap.isInArena());
         assertEquals((float) testZone.centerBlockX(), snap.centerX(), 0.001f);
         assertEquals(70.0f, snap.centerY(), 0.001f); // (40 + 100) * 0.5
@@ -386,8 +386,8 @@ public class ConsolidatedFeaturesVerificationTest {
         assertEquals(112.0f, snap.radiusX(), 0.001f);
         assertEquals(144.0f, snap.radiusZ(), 0.001f);
 
-        com.eldodoron.Scme.client.shader.ScmeShaderIntegration.updateFromZone(null, 64.0);
-        assertEquals(0, com.eldodoron.Scme.client.shader.ScmeShaderIntegration.getIsInArena());
-        assertEquals(0.0f, com.eldodoron.Scme.client.shader.ScmeShaderIntegration.getArenaRadiusX(), 0.001f);
+        com.eldodoron.scme.client.shader.ScmeShaderIntegration.updateFromZone(null, 64.0);
+        assertEquals(0, com.eldodoron.scme.client.shader.ScmeShaderIntegration.getIsInArena());
+        assertEquals(0.0f, com.eldodoron.scme.client.shader.ScmeShaderIntegration.getArenaRadiusX(), 0.001f);
     }
 }

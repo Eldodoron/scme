@@ -1,8 +1,8 @@
-package com.eldodoron.Scme.network;
+package com.eldodoron.scme.network;
 
-import com.eldodoron.Scme.Scme;
-import com.eldodoron.Scme.core.ArenaDetector;
-import com.eldodoron.Scme.core.ArenaLockManager;
+import com.eldodoron.scme.Scme;
+import com.eldodoron.scme.core.ArenaDetector;
+import com.eldodoron.scme.core.ArenaLockManager;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;

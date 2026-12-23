@@ -1,6 +1,6 @@
-package com.eldodoron.Scme.client.compat;
+package com.eldodoron.scme.client.compat;
 
-import com.eldodoron.Scme.config.ScmeConfig;
+import com.eldodoron.scme.config.ScmeConfig;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
